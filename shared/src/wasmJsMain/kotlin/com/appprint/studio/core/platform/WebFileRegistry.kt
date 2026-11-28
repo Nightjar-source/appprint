@@ -112,7 +112,7 @@ internal object WebFileRegistry {
             try {
                 window.localStorage.setItem(metaKey(handle), "${entry.widthPx}x${entry.heightPx}")
                 // Persist a small JPEG instead of the full original — localStorage has a ~5MB cap.
-                val small = compactDataUri(element) as String
+                val small = compactDataUri(element)
                 window.localStorage.setItem(storageKey(handle), small)
             } catch (_: Throwable) {}
             done()
@@ -257,6 +257,6 @@ internal object WebFileRegistry {
 private fun blobFrom(bytes: Int8Array, mime: String): Blob = js("new Blob([bytes], { type: mime })")
 
 /** Kotlin/Wasm requires js(code) to be a single expression in a top-level function. */
-private fun compactDataUri(img: HTMLImageElement): dynamic = js(
+private fun compactDataUri(img: HTMLImageElement): String = js(
     "(function(i){var c=document.createElement('canvas');var s=Math.min(1,1400/Math.max(i.naturalWidth,i.naturalHeight));c.width=Math.round(i.naturalWidth*s);c.height=Math.round(i.naturalHeight*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.7);})(img)"
 )
