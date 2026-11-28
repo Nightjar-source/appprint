@@ -98,10 +98,7 @@ internal object WebFileRegistry {
         val uriReader = FileReader()
         uriReader.onload = {
             val value = uriReader.result?.toString()
-            if (value != null && value.startsWith("data:")) {
-                entry.dataUri = value
-                try { window.localStorage.setItem(storageKey(handle), value) } catch (_: Throwable) {}
-            }
+            if (value != null && value.startsWith("data:")) entry.dataUri = value
             done()
         }
         uriReader.onerror = { done() }
@@ -112,7 +109,18 @@ internal object WebFileRegistry {
             entry.widthPx = element.naturalWidth
             entry.heightPx = element.naturalHeight
             entry.image = element
-            try { window.localStorage.setItem(metaKey(handle), "${entry.widthPx}x${entry.heightPx}") } catch (_: Throwable) {}
+            try {
+                window.localStorage.setItem(metaKey(handle), "${entry.widthPx}x${entry.heightPx}")
+                // Persist a small JPEG instead of the full original — localStorage has a ~5MB cap.
+                val small = js(
+                    """(function(img){var c=document.createElement('canvas');""" +
+                    """var s=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight));""" +
+                    """c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);""" +
+                    """c.getContext('2d').drawImage(img,0,0,c.width,c.height);""" +
+                    """return c.toDataURL('image/jpeg',0.7);})(element)"""
+                ) as String
+                window.localStorage.setItem(storageKey(handle), small)
+            } catch (_: Throwable) {}
             done()
         }
         element.addEventListener("error", { done() })

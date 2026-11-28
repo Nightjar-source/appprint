@@ -326,6 +326,11 @@ private fun renderSheet(
         ctx.translate(x + cw / 2, y + ch / 2)
         ctx.rotate(card.totalRotation.toDouble() * PI / 180.0)
         ctx.translate(-cw / 2, -ch / 2)
+        // Clip every card to its own rectangle so a rotation or a restored image
+        // can never spill into its neighbours on the printed page.
+        ctx.beginPath()
+        ctx.rect(0.0, 0.0, cw, ch)
+        ctx.clip()
 
         setFill(ctx, if (card.typeKey == "passport") "#17365a" else "#fdfaf1")
         ctx.fillRect(0.0, 0.0, cw, ch)
