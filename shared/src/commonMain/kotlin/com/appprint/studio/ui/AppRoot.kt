@@ -558,7 +558,10 @@ private fun Modifier.frostedGlass(shape: RoundedCornerShape): Modifier {
             // Opaque frosted surface: two adjacent tonal steps give the glass depth
             // without letting a white sheet shine through as a straight line.
             Brush.verticalGradient(
-                listOf(scheme.surfaceContainerLow, scheme.surfaceContainer),
+                listOf(
+                    scheme.surfaceContainerLow.copy(alpha = 0.5f),
+                    scheme.surfaceContainer.copy(alpha = 0.5f),
+                ),
             ),
             shape,
         )

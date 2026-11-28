@@ -339,12 +339,13 @@ private fun renderSheet(
         if (image != null && image.naturalWidth > 0 && image.naturalHeight > 0) {
             val naturalW = image.naturalWidth.toDouble()
             val naturalH = image.naturalHeight.toDouble()
-            val scale = max(cw / naturalW, ch / naturalH)
-            val sw = cw / scale
-            val sh = ch / scale
-            val sx = (naturalW - sw) / 2.0
-            val sy = (naturalH - sh) / 2.0
-            ctx.drawImage(image, sx, sy, sw, sh, 0.0, 0.0, cw, ch)
+            // Contain (never crop): the entire imported photo stays visible on paper.
+            val scale = kotlin.math.min(cw / naturalW, ch / naturalH)
+            val dw = naturalW * scale
+            val dh = naturalH * scale
+            val dx = (cw - dw) / 2.0
+            val dy = (ch - dh) / 2.0
+            ctx.drawImage(image, 0.0, 0.0, naturalW, naturalH, dx, dy, dw, dh)
         } else {
             val fontSize = (ch * 0.16).coerceIn(8.0, 64.0)
             ctx.font = "700 ${fontSize.toInt()}px system-ui, sans-serif"
