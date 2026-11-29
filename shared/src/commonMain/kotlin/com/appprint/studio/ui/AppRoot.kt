@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -112,6 +111,7 @@ import com.appprint.studio.ui.platform.PlatformBackHandler
 import com.appprint.studio.ui.screens.StudioScreen
 import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
+import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.TabatiTheme
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -433,7 +433,7 @@ private fun FloatingTopBar(
                 Row(
                     modifier = Modifier
                         .height(40.dp)
-                        .liquidGlass(RoundedCornerShape(percent = 50), elevation = 18.dp)
+                        .liquidGlass(StudioShapes.full, elevation = 18.dp)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -454,7 +454,7 @@ private fun FloatingTopBar(
                 Row(
                     modifier = Modifier
                         .height(40.dp)
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -602,7 +602,7 @@ private fun SurfaceChip(text: String) {
     Box(
         modifier = Modifier
             .height(22.dp)
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(StudioShapes.full)
             .background(scheme.secondaryContainer)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
@@ -638,15 +638,15 @@ private fun CircleActionButton(
             .size(size)
             .then(
                 if (elevated) {
-                    Modifier.shadow(10.dp, RoundedCornerShape(percent = 50), clip = false)
+                    Modifier.shadow(10.dp, StudioShapes.full, clip = false)
                 } else {
                     // design: 0 12px 30px -6px rgba(0,0,0,.22) + 0 3px 10px -2px rgba(0,0,0,.11)
                     Modifier
-                        .shadow(18.dp, RoundedCornerShape(percent = 50), clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x38000000), spotColor = androidx.compose.ui.graphics.Color(0x38000000))
-                        .shadow(5.dp, RoundedCornerShape(percent = 50), clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x1C000000), spotColor = androidx.compose.ui.graphics.Color(0x1C000000))
+                        .shadow(18.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x38000000), spotColor = androidx.compose.ui.graphics.Color(0x38000000))
+                        .shadow(5.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x1C000000), spotColor = androidx.compose.ui.graphics.Color(0x1C000000))
                 },
             )
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(StudioShapes.full)
             // Tonal circles are real surfaces (they used to be fully transparent, which made
             // the top bar look broken); the primary action keeps its solid brand fill.
             .background(
@@ -656,7 +656,7 @@ private fun CircleActionButton(
             .border(
                 1.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                RoundedCornerShape(percent = 50),
+                StudioShapes.full,
             )
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -747,8 +747,8 @@ private fun FloatingNavPill(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .shadow(12.dp, RoundedCornerShape(percent = 50), clip = false)
-                .clip(RoundedCornerShape(percent = 50))
+                .shadow(12.dp, StudioShapes.full, clip = false)
+                .clip(StudioShapes.full)
                 .background(scheme.primary)
                 .pressScale(addInteraction)
                 .clickable(interactionSource = addInteraction, indication = null, onClick = onAdd)
@@ -762,7 +762,7 @@ private fun FloatingNavPill(
                 .weight(1f)
                 .height(Chrome.NavBarDp)
                 .widthIn(max = 512.dp)
-                .liquidGlass(RoundedCornerShape(percent = 50), elevation = 18.dp),
+                .liquidGlass(StudioShapes.full, elevation = 18.dp),
         ) {
             // One liquid droplet, icon-sized (M3 active indicator) — never a full-cell slab.
             Box(
@@ -778,9 +778,9 @@ private fun FloatingNavPill(
                         scaleX = 1f + stretch
                         scaleY = 1f - stretch * 0.35f
                     }
-                    .clip(RoundedCornerShape(percent = 50))
+                    .clip(StudioShapes.full)
                     .background(scheme.secondaryContainer.copy(alpha = 0.92f))
-                    .border(1.dp, scheme.primary.copy(alpha = 0.08f), RoundedCornerShape(percent = 50)),
+                    .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.full),
             )
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -851,7 +851,7 @@ private fun NavPillItem(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .defaultMinSize(minWidth = 20.dp, minHeight = 18.dp)
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.tertiary)
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center,
@@ -920,7 +920,11 @@ private fun FloatingRail(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlass(RoundedCornerShape(32.dp), elevation = 18.dp),
+                .liquidGlass(
+                    com.appprint.studio.ui.theme.StudioShapes.extraLargeIncreased,
+                    elevation = 18.dp,
+                    rimRadius = 32.dp,
+                ),
         ) {
             Box {
                 // One spring-driven droplet, icon-sized, with a liquid stretch while it travels.
@@ -935,9 +939,9 @@ private fun FloatingRail(
                             scaleY = 1f + stretch
                             scaleX = 1f - stretch * 0.35f
                         }
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.secondaryContainer.copy(alpha = 0.92f))
-                        .border(1.dp, scheme.primary.copy(alpha = 0.08f), RoundedCornerShape(percent = 50))
+                        .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.full)
                         .align(Alignment.TopCenter),
                 )
                 Column(
@@ -1017,7 +1021,7 @@ private fun RailItem(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .defaultMinSize(minWidth = 20.dp, minHeight = 18.dp)
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.tertiary)
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center,

@@ -117,6 +117,8 @@ import com.appprint.studio.ui.components.fogEdges
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.strings.Str
+import com.appprint.studio.ui.theme.StudioShapes
+import com.appprint.studio.ui.theme.ghostRim
 
 /**
  * Editing panels — the design's five tabs, ported literally from the HTML.
@@ -139,6 +141,10 @@ private fun PanelScaffold(
     // Compact phones: offset the SCROLLING content above the floating nav pill instead of
     // reserving a fixed dark block. Background remains continuous.
     val bottomScrollInset = 16.dp
+    // M3 Expressive XXL outer corner with optical inner roundness (48 − 14 = 34 dp).
+    val outer = StudioShapes.extraExtraLarge
+    val inner = StudioShapes.innerOf(48.dp, 14.dp)
+    val schemeColor = scheme.surfaceContainerLow
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -147,18 +153,19 @@ private fun PanelScaffold(
             .padding(top = panelTopInset)
             // clip=true keeps the outgoing panel's shadow from flashing as a square band
             // while sections cross-fade inside AnimatedContent.
-            .shadow(20.dp, RoundedCornerShape(36.dp), clip = true)
-            .clip(RoundedCornerShape(36.dp))
+            .shadow(20.dp, outer, clip = true)
+            .clip(outer)
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        scheme.surfaceContainerLow.copy(alpha = 0.97f),
-                        scheme.surfaceContainerLow.copy(alpha = 0.99f),
-                        scheme.surfaceContainerLow.copy(alpha = 0.97f),
+                        schemeColor.copy(alpha = 0.97f),
+                        schemeColor.copy(alpha = 0.99f),
+                        schemeColor.copy(alpha = 0.97f),
                     ),
                 ),
             )
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), RoundedCornerShape(36.dp)),
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), outer)
+            .ghostRim(48.dp),
     ) {
         // Pinned header — the title stays put while settings scroll underneath.
         Row(
@@ -169,8 +176,8 @@ private fun PanelScaffold(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.weight(1f),
             )
             if (state.cards.isNotEmpty()) {
@@ -180,8 +187,8 @@ private fun PanelScaffold(
                         containerColor = scheme.secondaryContainer,
                         contentColor = scheme.onSecondaryContainer,
                     ),
-                    shape = RoundedCornerShape(percent = 50),
-                    modifier = Modifier.height(36.dp),
+                    shape = StudioShapes.full,
+                    modifier = Modifier.height(40.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -197,8 +204,8 @@ private fun PanelScaffold(
                     containerColor = scheme.primary,
                     contentColor = scheme.onPrimary,
                 ),
-                shape = RoundedCornerShape(percent = 50),
-                modifier = Modifier.height(36.dp),
+                shape = StudioShapes.full,
+                modifier = Modifier.height(40.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
             ) {
                 Text(Str.done, fontWeight = FontWeight.Bold)
@@ -215,7 +222,7 @@ private fun PanelScaffold(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
+                .clip(inner)
                 .verticalScroll(panelScroll)
                 .overlayVerticalScrollbar(panelScroll)
                 .fogEdges(scheme.surfaceContainerLow.copy(alpha = 0.10f))
@@ -394,7 +401,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(MaterialTheme.colorScheme.secondaryContainer)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
@@ -409,7 +416,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = viewModel::arrangeSmart,
-                    shape = RoundedCornerShape(percent = 50),
+                    shape = StudioShapes.full,
                     modifier = Modifier.weight(1f).height(44.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
@@ -419,7 +426,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 }
                 Button(
                     onClick = viewModel::sortBySize,
-                    shape = RoundedCornerShape(percent = 50),
+                    shape = StudioShapes.full,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -434,7 +441,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             }
             OutlinedButton(
                 onClick = viewModel::regroupSmart,
-                shape = RoundedCornerShape(percent = 50),
+                shape = StudioShapes.full,
                 colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -516,7 +523,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 )
                 OutlinedButton(
                     onClick = viewModel::addSamples,
-                    shape = RoundedCornerShape(percent = 50),
+                    shape = StudioShapes.full,
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth().height(40.dp),
                 ) {
@@ -606,7 +613,7 @@ private fun PaperSizeChip(preset: PaperPreset, sub: String, selected: Boolean, o
                         .align(Alignment.TopEnd)
                         .offset(x = 3.dp, y = (-3).dp)
                         .size(13.dp)
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.onPrimary),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -718,7 +725,7 @@ fun CardsPanel(
                         val h = customH.toIntOrNull() ?: CardType.CUSTOM.heightMm.toInt()
                         onReplaceImage(viewModel.addCustomCard(w.toFloat(), h.toFloat()))
                     },
-                    shape = RoundedCornerShape(percent = 50),
+                    shape = StudioShapes.full,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = scheme.primary,
                         contentColor = scheme.onPrimary,
@@ -745,7 +752,7 @@ fun CardsPanel(
                         containerColor = scheme.tertiaryContainer,
                         contentColor = scheme.onTertiaryContainer,
                     ),
-                    shape = RoundedCornerShape(percent = 50),
+                    shape = StudioShapes.full,
                     modifier = Modifier.height(30.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 ) {
@@ -818,7 +825,7 @@ private fun CardEditorRow(
             if (state.pageCount > 1) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.secondaryContainer)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
@@ -832,7 +839,7 @@ private fun CardEditorRow(
             } else {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.secondaryContainer)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
@@ -856,7 +863,7 @@ private fun CardEditorRow(
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isCurrent) scheme.onPrimary else scheme.onSurface,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
+                            .clip(StudioShapes.full)
                             .background(if (isCurrent) scheme.primary else scheme.surfaceContainerHigh)
                             .clickable { viewModel.moveCardToPage(card.id, page) }
                             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -923,7 +930,7 @@ private fun CardEditorRow(
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.secondaryContainer)
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
@@ -951,7 +958,7 @@ private fun CardEditorRow(
                         modifier = Modifier
                             .weight(1f)
                             .height(32.dp)
-                            .clip(RoundedCornerShape(percent = 50))
+                            .clip(StudioShapes.full)
                             .background(if (isActive) scheme.primary else scheme.surfaceContainerHigh)
                             .clickable { viewModel.setCardAngle360(card.id, deg, magneticSnap = false) },
                         contentAlignment = Alignment.Center,
@@ -970,7 +977,7 @@ private fun CardEditorRow(
                     modifier = Modifier
                         .weight(1f)
                         .height(32.dp)
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.surfaceContainerHigh)
                         .clickable { viewModel.setCardAngle360(card.id, (totalDeg + 15f) % 360f, magneticSnap = false) },
                     contentAlignment = Alignment.Center,
@@ -1020,7 +1027,7 @@ private fun MiniTogglePill(label: String, onClick: () -> Unit) {
         fontWeight = FontWeight.Bold,
         color = scheme.onSurface,
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(StudioShapes.full)
             .background(scheme.surfaceContainerLow)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -1050,7 +1057,7 @@ private fun PanelIconPill(
     }
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(StudioShapes.full)
             .background(bg)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -1184,7 +1191,7 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                     fontWeight = FontWeight.Black,
                     color = scheme.onPrimary,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.primary)
                         .clickable { viewModel.confirmPendingBulkEnhance() }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1195,7 +1202,7 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(scheme.surfaceContainerLow)
                         .clickable { viewModel.dismissPendingBulk() }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1296,8 +1303,8 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(percent = 50))
-                .border(1.dp, scheme.outlineVariant, RoundedCornerShape(percent = 50))
+                .clip(StudioShapes.full)
+                .border(1.dp, scheme.outlineVariant, StudioShapes.full)
                 .clickable { viewModel.resetSelectedEnhanceOriginal() }
                 .padding(vertical = 10.dp),
         )
@@ -1396,7 +1403,7 @@ private fun ActionPill(
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(StudioShapes.full)
             .background(container.copy(alpha = if (enabled) 1f else 0.4f))
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
@@ -1428,7 +1435,7 @@ fun BordersPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         // master switch — full-width primary pill with visibility icon
         Button(
             onClick = viewModel::toggleAllFrames,
-            shape = RoundedCornerShape(percent = 50),
+            shape = StudioShapes.full,
             modifier = Modifier.fillMaxWidth().height(46.dp),
         ) {
             Icon(
@@ -1628,9 +1635,9 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                     fontWeight = FontWeight.ExtraBold,
                     color = if (isActive) scheme.onPrimary else scheme.onSurface,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(StudioShapes.full)
                         .background(if (isActive) scheme.primary else scheme.surfaceContainerHigh)
-                        .border(1.dp, if (isActive) scheme.primary else scheme.outlineVariant, RoundedCornerShape(percent = 50))
+                        .border(1.dp, if (isActive) scheme.primary else scheme.outlineVariant, StudioShapes.full)
                         .clickable { selectedType = type }
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                 )
@@ -1662,7 +1669,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                         fontWeight = FontWeight.Black,
                         color = scheme.onPrimary,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
+                            .clip(StudioShapes.full)
                             .background(scheme.primary)
                             .clickable { viewModel.applyCardType(selectedCard.id, activeType) }
                             .padding(horizontal = 10.dp, vertical = 5.dp),

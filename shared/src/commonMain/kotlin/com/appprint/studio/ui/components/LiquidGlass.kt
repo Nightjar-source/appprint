@@ -2,7 +2,6 @@ package com.appprint.studio.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -18,6 +17,9 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.blur.materials.HazeMaterials
+import com.appprint.studio.ui.theme.StudioShapes
+import com.appprint.studio.ui.theme.ghostCapsule
+import com.appprint.studio.ui.theme.ghostRim
 
 /**
  * Shared Haze state. The studio canvas is the *source*; every floating piece of chrome
@@ -37,9 +39,11 @@ val LocalLiquidGlass = staticCompositionLocalOf<HazeState?> { null }
  */
 @Composable
 fun Modifier.liquidGlass(
-    shape: Shape = RoundedCornerShape(percent = 50),
+    shape: Shape = StudioShapes.full,
     container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     elevation: Dp = 16.dp,
+    /** Non-zero for the side rail's XL-increased (32 dp) corners; 0 means a full capsule. */
+    rimRadius: Dp = 0.dp,
 ): Modifier {
     val haze = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
@@ -69,5 +73,6 @@ fun Modifier.liquidGlass(
             ),
             shape,
         )
-        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), shape)
+        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.30f), shape)
+        .then(if (rimRadius > 0.dp) Modifier.ghostRim(rimRadius) else Modifier.ghostCapsule())
 }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
 import com.appprint.studio.ui.theme.Motion
+import com.appprint.studio.ui.theme.StudioShapes
+import com.appprint.studio.ui.theme.ghostCapsule
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -95,10 +96,11 @@ fun AppSnackbar(
             .widthIn(max = if (Chrome.railVisible()) 560.dp else 340.dp)
             .animateContentSize(animationSpec = Motion.waterSize())
             .heightIn(min = 36.dp)
-            .shadow(10.dp, RoundedCornerShape(percent = 50), clip = false)
-            .clip(RoundedCornerShape(percent = 50))
+            .shadow(10.dp, StudioShapes.full, clip = false)
+            .clip(StudioShapes.full)
             .background(scheme.onSurface)
-            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(percent = 50))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), StudioShapes.full)
+            .ghostCapsule()
             .then(
                 if (dismiss != null) {
                     Modifier
@@ -137,7 +139,7 @@ fun AppSnackbar(
         Box(
             modifier = Modifier
                 .size(20.dp)
-                .clip(RoundedCornerShape(percent = 50))
+                .clip(StudioShapes.full)
                 .background(scheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {

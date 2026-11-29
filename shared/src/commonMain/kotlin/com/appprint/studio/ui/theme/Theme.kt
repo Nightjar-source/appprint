@@ -157,12 +157,13 @@ private fun tabatiTypography(): Typography {
     )
 }
 
+/** M3 Expressive corner-radius scale: 4 / 8 / 12 / 16 / 28 dp (XXL 48 and Full live in [StudioShapes]). */
 private val TabatiShapes = Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-    large = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
 )
 
 fun colorSchemeFor(theme: AppTheme, systemDark: Boolean, platform: Pair<ColorScheme, ColorScheme>? = null): ColorScheme = when (theme) {

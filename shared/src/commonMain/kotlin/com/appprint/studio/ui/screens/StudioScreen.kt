@@ -325,7 +325,7 @@ private fun SectionHost(
             (fadeIn(Motion.fast()) + slideInVertically(animationSpec = Motion.waterOffset()) { it / 40 }) togetherWith
                 (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.waterOffset()) { -it / 40 })
         },
-        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(36.dp)),
+        modifier = Modifier.fillMaxSize().clip(com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge),
         label = "settingsSection",
     ) { section ->
         SectionPanel(
