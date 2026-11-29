@@ -99,11 +99,33 @@ class TabatiViewModel : ViewModel() {
             val snap = Json.decodeFromString<UiSnapshot>(json)
             if (snap.version != 1) return
             idCounter = snap.nextId.coerceAtLeast(100L)
+            // Sessions saved with the earlier DPI-based sizing can hold oversized cards that
+            // print as giants and overlap. Bring them back to the reference anchors (90/120 mm)
+            // and repack once, so old projects print like new ones.
+            var migrated = false
+            val restoredCards = snap.cards.map { c ->
+                val w = c.baseWidthMm
+                val h = c.baseHeightMm
+                if (w > 120f || h > 125f) {
+                    migrated = true
+                    val ratio = w / h.coerceAtLeast(0.01f)
+                    if (ratio >= 1f) {
+                        val nh = (90f / ratio).coerceAtLeast(30f)
+                        c.copy(baseWidthMm = 90f, baseHeightMm = nh, widthMm = 90f, heightMm = nh, autoShrunk = false)
+                    } else {
+                        val nw = (120f * ratio).coerceAtLeast(30f)
+                        c.copy(baseWidthMm = nw, baseHeightMm = 120f, widthMm = nw, heightMm = 120f, autoShrunk = false)
+                    }
+                } else c
+            }
+            val cards = if (migrated) {
+                SheetArranger.arrange(restoredCards, snap.settings, "smart", preserveManual = false).cards
+            } else restoredCards
             _state.value = TabatiUiState(
                 theme = snap.theme,
                 section = runCatching { StudioSection.valueOf(snap.section) }.getOrDefault(StudioSection.SHEET),
                 settings = snap.settings,
-                cards = snap.cards,
+                cards = cards,
                 selectedCardId = snap.selectedCardId,
                 activePage = snap.activePage.coerceAtLeast(0),
                 forcedPages = snap.forcedPages.coerceAtLeast(0),
@@ -404,11 +426,12 @@ class TabatiViewModel : ViewModel() {
                     heightMm = type.heightMm,
                     autoRotated = false,
                     autoShrunk = false,
+                    manualPlacement = if (repackCards) false else c.manualPlacement,
                     detectedLabel = "تم ضبط القياس إلى ${type.labelAr}",
                 )
             }
             s.copy(
-                cards = if (repackCards) repack(changed) else changed,
+                cards = if (repackCards) repack(changed, preserveManual = false) else changed,
                 toast = TabatiToast("تم ضبط القياس إلى ${type.labelAr}"),
             )
         }
@@ -511,10 +534,15 @@ class TabatiViewModel : ViewModel() {
             else {
                 val w = widthMm.coerceIn(20f, maxW)
                 val h = heightMm.coerceIn(20f, maxH)
-                c.copy(baseWidthMm = w, baseHeightMm = h, widthMm = w, heightMm = h)
+                // A resized card must leave its old pinned position before the zero-overlap
+                // packer runs, otherwise it stays at the old x/y and covers its neighbours.
+                c.copy(
+                    baseWidthMm = w, baseHeightMm = h, widthMm = w, heightMm = h,
+                    manualPlacement = if (repack) false else c.manualPlacement,
+                )
             }
         }
-        s.copy(cards = if (repack) repack(resized) else resized)
+        s.copy(cards = if (repack) repack(resized, preserveManual = false) else resized)
     }
 
     fun renameCard(id: Long, name: String) {

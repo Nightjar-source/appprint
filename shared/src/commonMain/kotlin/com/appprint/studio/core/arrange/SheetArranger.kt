@@ -2,7 +2,6 @@
 
 import com.appprint.studio.core.model.ArrangeMode
 import com.appprint.studio.core.model.CardItem
-import com.appprint.studio.core.model.CardType
 import com.appprint.studio.core.model.SheetSettings
 import kotlin.math.floor
 import kotlin.math.min
@@ -78,10 +77,9 @@ object SheetArranger {
     data class Detection(val typeKey: String, val name: String, val widthMm: Float, val heightMm: Float, val label: String)
 
     /**
-     * 1:1 import sizing. A photo becomes an official card type ONLY when both of its physical
-     * dimensions are close (within 8%) to that type, normal or rotated. Anything else becomes a
-     * true CUSTOM card whose millimetres keep the image's EXACT aspect ratio — so the photo fills
-     * the card with neither a crop nor letterbox borders, and nothing is silently resized.
+     * Direct port of the reference HTML engine's `detectCardFromRatio`.
+     * The card is anchored to 90 mm (landscape) / 120 mm (portrait) at the image's exact ratio —
+     * never to raw pixel density, which made imported phone photos print at a giant size.
      */
     fun detectFromRatio(
         naturalWidth: Float,
@@ -93,33 +91,24 @@ object SheetArranger {
         if (naturalWidth <= 0f || naturalHeight <= 0f) {
             return Detection("custom", "قياس مخصص", 90f, 60f, "قياس مخصص — تم التعرف تلقائياً")
         }
-        val effectiveDpi = dpi.takeIf { it > 0f } ?: 300f
-        var w = (naturalWidth / effectiveDpi * 25.4f).round(1).coerceAtLeast(10f)
-        var h = (naturalHeight / effectiveDpi * 25.4f).round(1).coerceAtLeast(10f)
-
-        val matched = CardType.PRINTABLE.firstOrNull { type ->
-            val same = kotlin.math.abs(type.widthMm - w) <= type.widthMm * 0.08f &&
-                kotlin.math.abs(type.heightMm - h) <= type.heightMm * 0.08f
-            val rotated = kotlin.math.abs(type.heightMm - w) <= type.heightMm * 0.08f &&
-                kotlin.math.abs(type.widthMm - h) <= type.widthMm * 0.08f
-            same || rotated
+        val ratio = naturalWidth / naturalHeight
+        val orient = if (ratio >= 1f) "أفقي" else "عمودي"
+        return when {
+            kotlin.math.abs(ratio - 1.585185f) < 0.14f ->
+                Detection("national", "البطاقة الوطنية الموحدة", 85.6f, 54f, "تم التعرف: بطاقة وطنية • $orient")
+            ratio < 0.85f ->
+                Detection("passport", "جواز السفر", 88f, 125f, "تم التعرف: جواز / مستند عمودي • $orient")
+            kotlin.math.abs(ratio - 1.42857f) < 0.12f ->
+                Detection("residence", "بطاقة السكن", 100f, 70f, "تم التعرف: بطاقة سكن • $orient")
+            ratio >= 1f -> {
+                val h = (90f / ratio).round(1).coerceAtLeast(30f)
+                Detection("custom", "قياس مخصص", 90f, h, "تم التعرف: مخصص • $orient • نسبة ${ratio.round(2)}")
+            }
+            else -> {
+                val w = (120f * ratio).round(1).coerceAtLeast(30f)
+                Detection("custom", "قياس مخصص", w, 120f, "تم التعرف: مخصص • $orient • نسبة ${ratio.round(2)}")
+            }
         }
-        if (matched != null) {
-            val rotated = kotlin.math.abs(matched.heightMm - w) <= matched.heightMm * 0.08f
-            val cw = if (rotated) matched.heightMm else matched.widthMm
-            val ch = if (rotated) matched.widthMm else matched.heightMm
-            return Detection(
-                matched.key, matched.labelAr, cw, ch,
-                "تم التعرف: ${matched.shortAr} • ${if (rotated) "أفقي" else "عمودي"}",
-            )
-        }
-
-        // Different size: preserve the exact photo proportions. Only clamp proportionally when
-        // the photo is physically larger than the printable sheet — never distort or crop it.
-        val scale = minOf(1f, maxWidthMm / w, maxHeightMm / h)
-        w = (w * scale).round(1)
-        h = (h * scale).round(1)
-        return Detection("custom", "قياس مخصص", w, h, "قياس مخصص — ${w.toInt()}×${h.toInt()} مم • بلا قصّ")
     }
 
     private fun Float.round(digits: Int): Float {
@@ -160,13 +149,13 @@ object SheetArranger {
 
         // -------- normalize: auto-rotate to fit, else shrink proportionally (last resort)
         val normalized = input.map { c ->
-            val wasRight = kotlin.math.abs(totalRotation(c) % 180f - 90f) < 1f
+            // Exact port of the reference normalizer: baseW/baseH are authoritative; a card
+            // that was auto-rotated by a previous pass starts from the original user rotation.
+            var rot = if (c.autoRotated) 0 else c.rotation
             var w = c.baseWidthMm
             var h = c.baseHeightMm
-            var rot = c.rotation
             var autoRotated = false
             var autoShrunk = false
-            if (wasRight) { w = c.baseHeightMm; h = c.baseWidthMm }
 
             if (w > printableW + 0.05f) {
                 if (h <= printableW + 0.05f && w <= printableH + 0.05f) {
