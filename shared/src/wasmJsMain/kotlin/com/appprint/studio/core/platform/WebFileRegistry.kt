@@ -38,6 +38,9 @@ internal object WebFileRegistry {
     private var nextId = 1
     private val entries = LinkedHashMap<String, WebFileEntry>()
 
+    private const val ORDER_KEY = "tabati:img:order"
+    private const val MAX_STORED = 24
+
     private fun storageKey(handle: String) = "tabati:img:" + handle
     private fun metaKey(handle: String) = "tabati:imgmeta:" + handle
 
@@ -112,9 +115,16 @@ internal object WebFileRegistry {
             try {
                 window.localStorage.setItem(metaKey(handle), "${entry.widthPx}x${entry.heightPx}")
                 // Persist a small JPEG instead of the full original — localStorage has a ~5MB cap.
-                val small = compactDataUri(element)
-                window.localStorage.setItem(storageKey(handle), small)
-            } catch (_: Throwable) {}
+                window.localStorage.setItem(storageKey(handle), compactDataUri(element))
+                rememberStored(handle)
+            } catch (_: Throwable) {
+                // Quota exhausted: free the oldest cached photos, then retry once.
+                pruneOldImages(keep = handle)
+                runCatching {
+                    window.localStorage.setItem(storageKey(handle), compactDataUri(element))
+                    rememberStored(handle)
+                }
+            }
             done()
         }
         element.addEventListener("error", { done() })
@@ -251,6 +261,65 @@ internal object WebFileRegistry {
         else -> "application/octet-stream"
     }
 
+    private fun storedOrder(): MutableList<String> =
+        runCatching { window.localStorage.getItem(ORDER_KEY) }
+            .getOrNull()
+            ?.split('|')
+            ?.filter { it.isNotBlank() }
+            ?.toMutableList()
+            ?: mutableListOf()
+
+    private fun rememberStored(handle: String) {
+        val order = storedOrder()
+        order.remove(handle)
+        order.add(handle)
+        while (order.size > MAX_STORED) {
+            val evicted = order.removeAt(0)
+            runCatching { window.localStorage.removeItem(storageKey(evicted)) }
+            runCatching { window.localStorage.removeItem(metaKey(evicted)) }
+        }
+        runCatching { window.localStorage.setItem(ORDER_KEY, order.joinToString("|")) }
+    }
+
+    private fun pruneOldImages(keep: String) {
+        val order = storedOrder()
+        val drop = order.filter { it != keep }
+        for (handle in drop) {
+            runCatching { window.localStorage.removeItem(storageKey(handle)) }
+            runCatching { window.localStorage.removeItem(metaKey(handle)) }
+        }
+        runCatching { window.localStorage.setItem(ORDER_KEY, keep) }
+    }
+
+    /**
+     * Invokes [onReady] only once the HTMLImageElement for [handle] has decoded pixels.
+     * Restored entries set `src` asynchronously, so a raster export started immediately
+     * after a reload used to see naturalWidth == 0 and print the file NAME instead.
+     */
+    fun imageReady(handle: String, onReady: () -> Unit) {
+        val entry = find(handle) ?: run { onReady(); return }
+        val existing = entry.image
+        if (existing != null && existing.complete && existing.naturalWidth > 0) {
+            onReady()
+            return
+        }
+        val img = existing ?: (document.createElement("img") as HTMLImageElement).also {
+            entry.image = it
+            it.src = entry.objectUrl
+        }
+        var done = false
+        fun finish() {
+            if (done) return
+            done = true
+            if (img.naturalWidth > 0) entry.widthPx = img.naturalWidth
+            if (img.naturalHeight > 0) entry.heightPx = img.naturalHeight
+            onReady()
+        }
+        img.addEventListener("load", { finish() })
+        img.addEventListener("error", { finish() })
+        if (img.complete && img.naturalWidth > 0) finish()
+    }
+
     internal fun blobFor(bytes: ByteArray, mime: String): Blob = blobFrom(bytes.toInt8Array(), mime)
 }
 
@@ -258,5 +327,5 @@ private fun blobFrom(bytes: Int8Array, mime: String): Blob = js("new Blob([bytes
 
 /** Kotlin/Wasm requires js(code) to be a single expression in a top-level function. */
 private fun compactDataUri(img: HTMLImageElement): String = js(
-    "(function(i){var c=document.createElement('canvas');var s=Math.min(1,1400/Math.max(i.naturalWidth,i.naturalHeight));c.width=Math.round(i.naturalWidth*s);c.height=Math.round(i.naturalHeight*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.7);})(img)"
+    "(function(i){var c=document.createElement('canvas');var s=Math.min(1,1200/Math.max(i.naturalWidth,i.naturalHeight));c.width=Math.round(i.naturalWidth*s);c.height=Math.round(i.naturalHeight*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.62);})(img)"
 )

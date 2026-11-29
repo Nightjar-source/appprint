@@ -69,7 +69,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +81,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
@@ -99,6 +103,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appprint.studio.core.model.AppTheme
 import com.appprint.studio.ui.components.AppSnackbar
 import com.appprint.studio.ui.components.Chrome
+import com.appprint.studio.ui.components.LocalLiquidGlass
+import com.appprint.studio.ui.components.liquidGlass
 import com.appprint.studio.ui.components.ShareSheet
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.pressScale
@@ -107,6 +113,8 @@ import com.appprint.studio.ui.screens.StudioScreen
 import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.TabatiTheme
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -138,6 +146,8 @@ fun AppRoot(
         viewModel.persistState()
     }
     TabatiTheme(theme = state.theme) {
+        // One capture state for the whole studio canvas; the floating chrome samples it.
+        val hazeState = rememberHazeState()
         val pickImages = com.appprint.studio.core.platform.rememberImagePickerLauncher(maxItems = 100) { uris ->
             viewModel.importImages(uris)
         }
@@ -197,6 +207,7 @@ fun AppRoot(
             viewModel.consumeToast()
         }
 
+        CompositionLocalProvider(LocalLiquidGlass provides hazeState) {
         Surface(
             color = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -215,6 +226,7 @@ fun AppRoot(
                     if (show != null) show(action) else action()
                 }
 
+                Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
                 StudioScreen(
                     viewModel = viewModel,
                     onImportMenu = { importMenuOpen = true },
@@ -229,6 +241,7 @@ fun AppRoot(
                     onClearAllOpenChange = { clearAllOpen = it },
                     adBanner = adBanner,
                 )
+                }
                 // No status-bar scrim: the system bars are transparent and show the same
                 // canvas background; content is offset with insets instead of a color band.
                 FloatingTopBar(
@@ -308,6 +321,7 @@ fun AppRoot(
                     )
                 }
             }
+        }
         }
 
         // ---------------------------------------------------- import menu sheet
@@ -412,11 +426,7 @@ private fun FloatingTopBar(
                 Row(
                     modifier = Modifier
                         .height(40.dp)
-                        .shadow(18.dp, RoundedCornerShape(percent = 50), clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x38000000), spotColor = androidx.compose.ui.graphics.Color(0x38000000))
-                        .shadow(5.dp, RoundedCornerShape(percent = 50), clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x1C000000), spotColor = androidx.compose.ui.graphics.Color(0x1C000000))
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(androidx.compose.ui.graphics.Color.Transparent)
-                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(percent = 50))
+                        .liquidGlass(RoundedCornerShape(percent = 50), elevation = 18.dp)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -476,11 +486,21 @@ private fun FloatingTopBar(
                 container = scheme.surfaceContainerLow,
                 tint = scheme.onSurface,
             ) {
-                Icon(
-                    if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) Icons.Filled.ZoomIn else Icons.Filled.FitScreen,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
+                // The Fit↔130% glyph springs through a small morph instead of a hard swap.
+                AnimatedContent(
+                    targetState = state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT,
+                    transitionSpec = {
+                        (fadeIn(Motion.effects()) + scaleIn(initialScale = 0.55f, animationSpec = Motion.water())) togetherWith
+                            (fadeOut(Motion.fast()) + scaleOut(targetScale = 0.55f, animationSpec = Motion.fast()))
+                    },
+                    label = "zoomGlyph",
+                ) { isFit ->
+                    Icon(
+                        if (isFit) Icons.Filled.ZoomIn else Icons.Filled.FitScreen,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
         // theme cycle — تلقائي / فاتح / داكن (dedicated M3 Expressive «Auto» icon per state)
@@ -496,11 +516,17 @@ private fun FloatingTopBar(
             container = scheme.surfaceContainerLow,
             tint = scheme.onSurface,
         ) {
-            Icon(
-                themeIcon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
+            // M3 Expressive icon morph: the palette/light/dark glyph springs between states.
+            AnimatedContent(
+                targetState = themeIcon,
+                transitionSpec = {
+                    (fadeIn(Motion.effects()) + scaleIn(initialScale = 0.5f, animationSpec = Motion.water())) togetherWith
+                        (fadeOut(Motion.fast()) + scaleOut(targetScale = 0.5f, animationSpec = Motion.fast()))
+                },
+                label = "themeIcon",
+            ) { icon ->
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
         }
         // share — glass circle
         CircleActionButton(
@@ -521,12 +547,29 @@ private fun FloatingTopBar(
             tint = scheme.primary,
             elevated = false,
         ) {
-            Icon(
-                Icons.Filled.PictureAsPdf,
-                contentDescription = null,
-                tint = scheme.onPrimary.copy(alpha = if (state.processing) 0.35f else 1f),
-                modifier = Modifier.size(18.dp),
-            )
+            AnimatedContent(
+                targetState = state.processing,
+                transitionSpec = {
+                    (fadeIn(Motion.effects()) + scaleIn(initialScale = 0.6f, animationSpec = Motion.water())) togetherWith
+                        (fadeOut(Motion.fast()) + scaleOut(targetScale = 0.6f, animationSpec = Motion.fast()))
+                },
+                label = "pdfBusy",
+            ) { busy ->
+                if (busy) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = scheme.onPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp),
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.PictureAsPdf,
+                        contentDescription = null,
+                        tint = scheme.onPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -540,34 +583,6 @@ private fun statusTopSafe(): androidx.compose.ui.unit.Dp =
  * + white top sheen. Compose has no backdrop-filter, so we approximate with a translucent
  * vertical gradient (bright top → tinted bottom) + hairline border + the design's 2-layer shadow.
  */
-private fun glassBrush(base: androidx.compose.ui.graphics.Color): Brush = Brush.verticalGradient(
-    colors = listOf(
-        base.copy(alpha = 0.16f),
-        base.copy(alpha = 0.20f),
-        base.copy(alpha = 0.24f),
-    ),
-)
-
-/** One frosted-glass treatment shared by the bottom pill and the side rail. */
-@Composable
-private fun Modifier.frostedGlass(shape: RoundedCornerShape): Modifier {
-    val scheme = MaterialTheme.colorScheme
-    return this
-        .shadow(14.dp, shape, clip = false)
-        .background(
-            // Opaque frosted surface: two adjacent tonal steps give the glass depth
-            // without letting a white sheet shine through as a straight line.
-            Brush.verticalGradient(
-                listOf(
-                    scheme.surfaceContainerLow.copy(alpha = 0.5f),
-                    scheme.surfaceContainer.copy(alpha = 0.5f),
-                ),
-            ),
-            shape,
-        )
-        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), shape)
-}
-
 private fun themeDescription(theme: AppTheme): String = when (theme) {
     AppTheme.SYSTEM -> "المظهر: ${Str.theme_auto}"
     AppTheme.LIGHT -> "المظهر: ${Str.theme_light}"
@@ -608,6 +623,9 @@ private fun CircleActionButton(
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // Selection (e.g. «ملاءمة» active) and tint now glide between states instead of snapping.
+    val animatedContainer by animateColorAsState(container, Motion.waterColor(), label = "circleContainer")
+    val animatedTint by animateColorAsState(tint, Motion.waterColor(), label = "circleTint")
     Box(
         modifier = Modifier
             .size(size)
@@ -622,9 +640,12 @@ private fun CircleActionButton(
                 },
             )
             .clip(RoundedCornerShape(percent = 50))
-            // Glass icons float on the bar; a primary container is a real selected/primary
-            // state and must actually paint, otherwise its onPrimary icon disappears.
-            .background(if (elevated || container == MaterialTheme.colorScheme.primary) container else androidx.compose.ui.graphics.Color.Transparent)
+            // Tonal circles are real surfaces (they used to be fully transparent, which made
+            // the top bar look broken); the primary action keeps its solid brand fill.
+            .background(
+                if (elevated || container == MaterialTheme.colorScheme.primary) animatedContainer
+                else animatedContainer.copy(alpha = 0.78f),
+            )
             .border(
                 1.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -635,7 +656,7 @@ private fun CircleActionButton(
             .semantics { role = Role.Button; this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides animatedTint) {
             content()
         }
     }
@@ -658,6 +679,7 @@ private val DESTINATIONS = listOf(
     Destination(StudioSection.GUIDE, Str.section_guide, Icons.Filled.Info),
 )
 
+
 /** Floating pill (compact) — standalone + circle beside the pill, badge on البطاقات. */
 @Composable
 private fun FloatingNavPill(
@@ -669,20 +691,40 @@ private fun FloatingNavPill(
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val navBottom = WindowInsets.navigationBars
         .union(WindowInsets.displayCutout)
         .asPaddingValues()
         .calculateBottomPadding() + Chrome.EdgeInset
-    // Liquid indicator: logical index × item width with an RTL-aware offset (reference guide).
-    var barWidth by remember { mutableStateOf(0.dp) }
-    val itemWidth = if (DESTINATIONS.isEmpty()) 0.dp else barWidth / DESTINATIONS.size
+
+    // Real measured geometry instead of index math: each destination reports its physical
+    // bounds, so the droplet lands exactly on the icon in RTL, LTR and at any width.
+    val bounds = remember { mutableStateMapOf<Int, Rect>() }
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
-    val indicatorOffset by animateDpAsState(
-        targetValue = itemWidth * selectedIndex,
-        // Official M3 Expressive spatial spring: position/size overshoots then settles.
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "pillLiquidIndicator",
-    )
+    val cell = bounds[selectedIndex]
+    // boundsInParent is always left-based (RTL only reorders placement), so the measured centre
+    // is already the true x. The indicator is aligned to the *start* edge (right in RTL) and the
+    // translation is applied in raw pixels — hence no mirroring arithmetic.
+    val targetX = cell?.center?.x ?: 0f
+    val droplet = remember { Animatable(0f) }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(targetX, bounds.size) {
+        if (bounds.isEmpty()) return@LaunchedEffect
+        if (!placed) {
+            droplet.snapTo(targetX)
+            placed = true
+        } else {
+            droplet.animateTo(targetX, Motion.navIndicator())
+        }
+    }
+    val indW = 46.dp
+    val indH = 28.dp
+    val indWPx = with(density) { indW.toPx() }
+    val indHPx = with(density) { indH.toPx() }
+    // Read the droplet in the draw phase (graphicsLayer) — never in composition — so the
+    // 120 Hz glide costs one redraw per frame instead of a full recomposition of the bar.
+    val indTopPx = (cell?.top ?: 0f) + with(density) { 12.dp.toPx() }
+
     Row(
         modifier = modifier.fillMaxWidth().padding(
             start = Chrome.EdgeInset + cutoutStartPadding(),
@@ -694,56 +736,59 @@ private fun FloatingNavPill(
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
     ) {
         // standalone + — outside the pill, the one accented control
-        val interaction = remember { MutableInteractionSource() }
+        val addInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .size(48.dp)
                 .shadow(12.dp, RoundedCornerShape(percent = 50), clip = false)
                 .clip(RoundedCornerShape(percent = 50))
                 .background(scheme.primary)
-                .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onAdd)
-                .semantics { role = Role.Button },
+                .pressScale(addInteraction)
+                .clickable(interactionSource = addInteraction, indication = null, onClick = onAdd)
+                .semantics { role = Role.Button; contentDescription = Str.add_images },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.Add, contentDescription = Str.add_images, tint = scheme.onPrimary, modifier = Modifier.size(24.dp))
+            Icon(Icons.Filled.Add, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(24.dp))
         }
-        Surface(
-            shape = RoundedCornerShape(percent = 50),
-            color = androidx.compose.ui.graphics.Color.Transparent,
-            shadowElevation = 14.dp,
-            tonalElevation = 0.dp,
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .height(Chrome.NavBarDp)
                 .widthIn(max = 512.dp)
-                .onGloballyPositioned { barWidth = with(density) { it.size.width.toDp() } }
-                .frostedGlass(RoundedCornerShape(percent = 50)),
+                .liquidGlass(RoundedCornerShape(percent = 50), elevation = 18.dp),
         ) {
-            Box {
-                Box(
-                    modifier = Modifier
-                        .offset(x = indicatorOffset, y = 0.dp)
-                        .width(itemWidth)
-                        .height(Chrome.NavBarDp - 8.dp)
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(scheme.primary.copy(alpha = 0.22f)),
-                )
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp, Alignment.CenterHorizontally),
-                ) {
-                    DESTINATIONS.forEach { destination ->
-                        NavPillItem(
-                            destination = destination,
-                            selected = destination.section == current,
-                            badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
-                            onSelect = { onSelect(destination.section) },
-                            showSelectedPill = false,
-                            modifier = Modifier.weight(1f),
-                        )
+            // One liquid droplet, icon-sized (M3 active indicator) — never a full-cell slab.
+            Box(
+                modifier = Modifier
+                    .align(if (rtl) Alignment.TopEnd else Alignment.TopStart)
+                    .width(indW)
+                    .height(indH)
+                    .graphicsLayer {
+                        translationX = droplet.value - indWPx / 2f
+                        translationY = indTopPx - indHPx / 2f
+                        val speed = kotlin.math.abs(droplet.velocity)
+                        val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
+                        scaleX = 1f + stretch
+                        scaleY = 1f - stretch * 0.35f
                     }
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(scheme.secondaryContainer.copy(alpha = 0.92f))
+                    .border(1.dp, scheme.primary.copy(alpha = 0.08f), RoundedCornerShape(percent = 50)),
+            )
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DESTINATIONS.forEachIndexed { index, destination ->
+                    NavPillItem(
+                        destination = destination,
+                        selected = destination.section == current,
+                        badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
+                        onSelect = { onSelect(destination.section) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .onGloballyPositioned { bounds[index] = it.boundsInParent() },
+                    )
                 }
             }
         }
@@ -756,15 +801,19 @@ private fun NavPillItem(
     selected: Boolean,
     badge: String?,
     onSelect: () -> Unit,
-    showSelectedPill: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
         targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+        animationSpec = Motion.waterColor(),
         label = "pillContentColor",
+    )
+    val iconScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) 1.10f else 1f,
+        animationSpec = Motion.water(),
+        label = "pillIconScale",
     )
     Column(
         modifier = modifier
@@ -778,15 +827,16 @@ private fun NavPillItem(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(22.dp)
-                .background(if (selected && showSelectedPill) scheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(percent = 50)),
+                .height(22.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 destination.icon,
                 contentDescription = destination.label,
                 tint = contentColor,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier
+                    .size(17.dp)
+                    .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
             )
             if (badge != null) {
                 // HTML: min-w-16px px-1 — grows with the count and is never clipped.
@@ -820,7 +870,8 @@ private fun NavPillItem(
     }
 }
 
-// ---------------------------------------------------------- destinations
+// ---------------------------------------------------------- side rail
+
 @Composable
 private fun FloatingRail(
     current: StudioSection,
@@ -832,53 +883,68 @@ private fun FloatingRail(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     val safeMaxH = with(density) { windowInfo.containerSize.height.toDp() } - Chrome.topReserve() - 16.dp
-    // Same liquid indicator, vertical variant: index × measured item height with a spring.
-    var railHeight by remember { mutableStateOf(0.dp) }
-    val itemHeight = if (DESTINATIONS.isEmpty()) 0.dp else railHeight / DESTINATIONS.size
+
+    val bounds = remember { mutableStateMapOf<Int, Rect>() }
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
-    val indicatorOffset by animateDpAsState(
-        targetValue = itemHeight * selectedIndex,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "railLiquidIndicator",
-    )
+    val cell = bounds[selectedIndex]
+    val targetY = cell?.top ?: 0f
+    val droplet = remember { Animatable(0f) }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(targetY, bounds.size) {
+        if (bounds.isEmpty()) return@LaunchedEffect
+        if (!placed) {
+            droplet.snapTo(targetY)
+            placed = true
+        } else {
+            droplet.animateTo(targetY, Motion.navIndicator())
+        }
+    }
+    val indW = 48.dp
+    val indH = 30.dp
+    // Content coordinates come from the scrolled Column, so the droplet subtracts the scroll
+    // offset in the draw phase — it stays glued to its icon instead of drifting when the rail scrolls.
+    val railScroll = rememberScrollState()
+
     Box(
         modifier = modifier
             .widthIn(min = Chrome.railWidth(), max = Chrome.railWidth())
             .heightInRail(safeMaxH.coerceAtLeast(240.dp)),
     ) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = androidx.compose.ui.graphics.Color.Transparent,
-            shadowElevation = 14.dp,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .frostedGlass(RoundedCornerShape(32.dp)),
+                .liquidGlass(RoundedCornerShape(32.dp), elevation = 18.dp),
         ) {
-            Box(modifier = Modifier.onGloballyPositioned { railHeight = with(density) { it.size.height.toDp() } }) {
-                // Liquid M3 Expressive selection: a single spring-animated capsule.
+            Box {
+                // One spring-driven droplet, icon-sized, with a liquid stretch while it travels.
                 Box(
                     modifier = Modifier
-                        .offset(y = indicatorOffset)
-                        .width(Chrome.railWidth() - 12.dp)
-                        .height(itemHeight)
+                        .width(indW)
+                        .height(indH)
+                        .graphicsLayer {
+                            translationY = droplet.value - railScroll.value
+                            val speed = kotlin.math.abs(droplet.velocity)
+                            val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
+                            scaleY = 1f + stretch
+                            scaleX = 1f - stretch * 0.35f
+                        }
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(scheme.primary.copy(alpha = 0.22f)),
+                        .background(scheme.secondaryContainer.copy(alpha = 0.92f))
+                        .border(1.dp, scheme.primary.copy(alpha = 0.08f), RoundedCornerShape(percent = 50))
+                        .align(Alignment.TopCenter),
                 )
-                val railScroll = rememberScrollState()
                 Column(
-                    modifier = Modifier
-                        .verticalScroll(railScroll),
+                    modifier = Modifier.verticalScroll(railScroll),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    DESTINATIONS.forEach { destination ->
+                    DESTINATIONS.forEachIndexed { index, destination ->
                         RailItem(
                             destination = destination,
                             selected = destination.section == current,
                             badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
                             onSelect = { onSelect(destination.section) },
-                            showSelectedPill = false,
-
+                            modifier = Modifier.onGloballyPositioned { bounds[index] = it.boundsInParent() },
                         )
                     }
                 }
@@ -901,15 +967,19 @@ private fun RailItem(
     selected: Boolean,
     badge: String?,
     onSelect: () -> Unit,
-    showSelectedPill: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
         targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+        animationSpec = Motion.waterColor(),
         label = "railColor",
+    )
+    val iconScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) 1.10f else 1f,
+        animationSpec = Motion.water(),
+        label = "railIconScale",
     )
     Column(
         modifier = modifier
@@ -924,16 +994,16 @@ private fun RailItem(
         Box(
             modifier = Modifier
                 .width(48.dp)
-                .height(28.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(if (selected && showSelectedPill) scheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent),
+                .height(28.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 destination.icon,
                 contentDescription = destination.label,
                 tint = contentColor,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier
+                    .size(19.dp)
+                    .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
             )
             if (badge != null) {
                 Box(
@@ -960,8 +1030,6 @@ private fun RailItem(
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
             color = contentColor,
             textAlign = TextAlign.Center,
-            // Arabic rail labels are longer than Latin ones — allow two wrapped lines
-            // instead of clipping them at the fixed capsule width.
             maxLines = 2,
             modifier = Modifier.width(68.dp),
         )

@@ -308,17 +308,33 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         }
 
         if (settings.presetKey == PaperPreset.CUSTOM.key) {
+            // Local text so the field can be cleared and retyped (the old bound value made it
+            // impossible to replace "210" without hitting the 500 clamp).
+            var paperW by remember { mutableStateOf(settings.customWidthMm.toInt().toString()) }
+            var paperH by remember { mutableStateOf(settings.customHeightMm.toInt().toString()) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = settings.customWidthMm.toInt().toString(),
-                    onValueChange = { v -> v.toIntOrNull()?.let { viewModel.setCustomPaper(it.toFloat().coerceIn(50f, 500f), settings.customHeightMm) } },
+                    value = paperW,
+                    onValueChange = { v ->
+                        if (v.length <= 3 && v.all { it.isDigit() }) {
+                            paperW = v
+                            v.toIntOrNull()?.takeIf { it in 50..500 }
+                                ?.let { viewModel.setCustomPaper(it.toFloat(), settings.customHeightMm) }
+                        }
+                    },
                     label = { Text(Str.custom_width) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
-                    value = settings.customHeightMm.toInt().toString(),
-                    onValueChange = { v -> v.toIntOrNull()?.let { viewModel.setCustomPaper(settings.customWidthMm, it.toFloat().coerceIn(50f, 500f)) } },
+                    value = paperH,
+                    onValueChange = { v ->
+                        if (v.length <= 3 && v.all { it.isDigit() }) {
+                            paperH = v
+                            v.toIntOrNull()?.takeIf { it in 50..500 }
+                                ?.let { viewModel.setCustomPaper(settings.customWidthMm, it.toFloat()) }
+                        }
+                    },
                     label = { Text(Str.custom_height) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
@@ -643,13 +659,22 @@ fun CardsPanel(
                 },
             )
         }
-        if (currentType == CardType.CUSTOM && selected != null) {
+        // «قياس مخصص» is always reachable: with a card selected the fields resize it, and with
+        // nothing selected they create a new custom card at that size and open the picker.
+        if (currentType == CardType.CUSTOM) {
+            // Keyed on the selected card so switching cards reloads the numbers, while typing
+            // keeps the raw text (the field can be cleared instead of fighting a clamp).
+            var customW by remember(selected?.id) { mutableStateOf((selected?.widthMm ?: CardType.CUSTOM.widthMm).toInt().toString()) }
+            var customH by remember(selected?.id) { mutableStateOf((selected?.heightMm ?: CardType.CUSTOM.heightMm).toInt().toString()) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = selected.widthMm.toInt().toString(),
+                    value = customW,
                     onValueChange = { v ->
-                        v.toIntOrNull()?.let { mm ->
-                            viewModel.resizeCard(selected.id, mm.toFloat().coerceIn(20f, 500f), selected.heightMm)
+                        if (v.length <= 3 && v.all { it.isDigit() }) {
+                            customW = v
+                            v.toIntOrNull()?.takeIf { it in 20..500 }?.let { mm ->
+                                selected?.let { viewModel.resizeCard(it.id, mm.toFloat(), it.heightMm) }
+                            }
                         }
                     },
                     label = { Text(Str.card_dims_w) },
@@ -657,16 +682,42 @@ fun CardsPanel(
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
-                    value = selected.heightMm.toInt().toString(),
+                    value = customH,
                     onValueChange = { v ->
-                        v.toIntOrNull()?.let { mm ->
-                            viewModel.resizeCard(selected.id, selected.widthMm, mm.toFloat().coerceIn(20f, 500f))
+                        if (v.length <= 3 && v.all { it.isDigit() }) {
+                            customH = v
+                            v.toIntOrNull()?.takeIf { it in 20..500 }?.let { mm ->
+                                selected?.let { viewModel.resizeCard(it.id, it.widthMm, mm.toFloat()) }
+                            }
                         }
                     },
                     label = { Text(Str.card_dims_h) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
+            }
+            if (selected == null) {
+                Text(
+                    Str.custom_card_hint,
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                    lineHeight = 16.sp,
+                )
+                Button(
+                    onClick = {
+                        val w = customW.toIntOrNull() ?: CardType.CUSTOM.widthMm.toInt()
+                        val h = customH.toIntOrNull() ?: CardType.CUSTOM.heightMm.toInt()
+                        onReplaceImage(viewModel.addCustomCard(w.toFloat(), h.toFloat()))
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = scheme.primary,
+                        contentColor = scheme.onPrimary,
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                ) {
+                    Text(Str.custom_card_create, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                }
             }
         }
 

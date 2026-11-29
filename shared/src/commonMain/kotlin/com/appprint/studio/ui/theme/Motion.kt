@@ -32,6 +32,24 @@ object Motion {
 
     fun silkDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = 0.84f, stiffness = 240f)
 
-    /** Navigation pill indicator glide — slightly bouncy, per the liquid-glass reference. */
-    fun navIndicator(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.55f, stiffness = 420f)
+    /**
+     * Liquid chrome (panels, chips, toast size) — quick and light with a barely-there
+     * overshoot so it reads as water settling, never as a heavy slab sliding.
+     */
+    fun water(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.84f, stiffness = 760f)
+
+    /** Navigation droplet glide — light and snappy (≈200 ms), not heavy or bouncy. */
+    fun navIndicator(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.74f, stiffness = 900f)
+
+    /** Water spring for colour transitions (icon tints in the pill/rail). */
+    fun waterColor(): FiniteAnimationSpec<androidx.compose.ui.graphics.Color> =
+        spring(dampingRatio = 0.84f, stiffness = 760f)
+
+    /** Water spring for size-driven transitions (toast bubble growing to its text). */
+    fun waterSize(): FiniteAnimationSpec<androidx.compose.ui.unit.IntSize> =
+        spring(dampingRatio = 0.84f, stiffness = 760f)
+
+    /** Same water spring for offset-based transitions (panels sliding from a screen edge). */
+    fun waterOffset(): FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> =
+        spring(dampingRatio = 0.84f, stiffness = 760f)
 }

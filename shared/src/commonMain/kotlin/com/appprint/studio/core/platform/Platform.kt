@@ -43,6 +43,13 @@ expect object PlatformActions {
     /** Reads a private image file and returns `data:image/…;base64,…` for standalone HTML export. */
     fun imageAsDataUri(path: String): String
 
+    /**
+     * Makes every card image decodable before a synchronous raster export.
+     * Android/desktop decode from disk synchronously (no-op); the web target awaits the
+     * browser's asynchronous image decode so print/PDF can never fall back to the file name.
+     */
+    suspend fun prepareImagesForExport(cards: List<CardItem>)
+
     /** Renders every sheet at 300 DPI into a single PDF byte array. Null on failure. */
     fun exportPdf(cards: List<CardItem>, settings: SheetSettings, pageCount: Int): ByteArray?
 

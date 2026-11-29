@@ -1,4 +1,4 @@
-﻿package com.appprint.studio.core.platform
+package com.appprint.studio.core.platform
 
 import com.appprint.studio.core.model.AppTheme
 import com.appprint.studio.core.model.CardItem
@@ -78,6 +78,10 @@ actual object PlatformActions {
         }.getOrDefault(false)
     }
 
+    actual suspend fun prepareImagesForExport(cards: List<CardItem>) {
+        // Desktop images are decoded from disk synchronously.
+    }
+
     actual fun exportPdf(cards: List<CardItem>, settings: SheetSettings, pageCount: Int): ByteArray? {
         // Verification-target renderer: simple but functional — enough for local PDF smoke checks.
         return runCatching {
@@ -134,15 +138,37 @@ actual object PlatformActions {
             val y = (card.yMm * pxPerMm).toInt()
             val cw = (card.widthMm * pxPerMm).toInt()
             val ch = (card.heightMm * pxPerMm).toInt()
-            g.color = java.awt.Color(0xFDFAF1)
-            g.fillRoundRect(x, y, cw, ch, 12, 12)
-            g.color = java.awt.Color(0x006C47)
-            g.stroke = java.awt.BasicStroke(2f)
-            g.drawRoundRect(x, y, cw, ch, 12, 12)
-            g.color = java.awt.Color(0x161D19)
-            g.font = g.font.deriveFont(java.awt.Font.BOLD, (ch * 0.16f).coerceIn(8f, 64f))
-            val fm = g.fontMetrics
-            g.drawString(card.name, x + (cw - fm.stringWidth(card.name)) / 2, y + ch / 2)
+            // Rotate the whole card (free rotation + tilt) around its centre, and clip every
+            // drawing to the card rect so nothing spills onto a neighbouring card.
+            val g2 = g.create() as java.awt.Graphics2D
+            g2.clip(java.awt.geom.Rectangle2D.Float(x.toFloat(), y.toFloat(), cw.toFloat(), ch.toFloat()))
+            g2.rotate(
+                Math.toRadians(card.totalRotation.toDouble()),
+                (x + cw / 2).toDouble(),
+                (y + ch / 2).toDouble(),
+            )
+            g2.color = java.awt.Color(0xFDFAF1)
+            g2.fillRoundRect(x, y, cw, ch, 12, 12)
+            val photo = runCatching {
+                val file = File((card.imageUri ?: "").removePrefix("file://"))
+                if (file.isFile) javax.imageio.ImageIO.read(file) else null
+            }.getOrNull()
+            if (photo != null && photo.width > 0 && photo.height > 0) {
+                // Contain, never cover — the desktop export used to draw the NAME only.
+                val sc = kotlin.math.min(cw.toDouble() / photo.width, ch.toDouble() / photo.height)
+                val dw = (photo.width * sc).toInt().coerceAtLeast(1)
+                val dh = (photo.height * sc).toInt().coerceAtLeast(1)
+                g2.drawImage(photo, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh, null)
+            } else {
+                g2.color = java.awt.Color(0x161D19)
+                g2.font = g2.font.deriveFont(java.awt.Font.BOLD, (ch * 0.16f).coerceIn(8f, 64f))
+                val fm = g2.fontMetrics
+                g2.drawString(card.name, x + (cw - fm.stringWidth(card.name)) / 2, y + ch / 2)
+            }
+            g2.color = java.awt.Color(0x006C47)
+            g2.stroke = java.awt.BasicStroke(2f)
+            g2.drawRoundRect(x, y, cw, ch, 12, 12)
+            g2.dispose()
         }
         g.dispose()
         return image

@@ -78,6 +78,10 @@ kotlin {
             implementation(libs.material3.expressive)
             implementation(compose.materialIconsExtended)
             implementation(libs.material3.adaptive)
+            // Real backdrop blur for the M3 Expressive liquid-glass chrome (all targets).
+            implementation(libs.haze)
+            implementation(libs.haze.blur)
+            implementation(libs.haze.blur.materials)
             implementation(libs.ui.tooling.preview)
 
             implementation(libs.lifecycle.viewmodel)

@@ -213,6 +213,7 @@ internal fun CardOnSheet(
                 .align(Alignment.Center)
                 .size((innerW * dpPerMm).dp, (innerH * dpPerMm).dp)
                 .graphicsLayer { rotationZ = card.rotation.toFloat() }
+                .background(if (card.typeKey == "passport") Color(0xFF17365A) else Color(0xFFFDFAF1))
                 .clip(androidx.compose.ui.graphics.RectangleShape),
         ) {
             val bitmap = card.imageUri?.let { rememberCardBitmap(it) }
@@ -220,7 +221,8 @@ internal fun CardOnSheet(
                 Image(
                     bitmap = bitmap,
                     contentDescription = card.name,
-                    contentScale = ContentScale.Crop,
+                    // Contain — the whole photo the user imported stays visible (never cropped).
+                    contentScale = ContentScale.Fit,
                     colorFilter = enhanceColorFilterOrNull(card.enhance, state.compareBefore),
                     modifier = Modifier.fillMaxSize(),
                 )

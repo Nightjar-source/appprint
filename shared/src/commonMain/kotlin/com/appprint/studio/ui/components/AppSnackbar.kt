@@ -1,5 +1,6 @@
 ﻿package com.appprint.studio.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -88,9 +90,11 @@ fun AppSnackbar(
                 translationX = dragX
                 translationY = (1f - floatProgress) * -10f
             }
-            // Content-sized pill: only a safety cap, no forced width and no empty gutter.
+            // Content-sized bubble: only a safety cap, no forced width and no empty gutter.
+            // animateContentSize makes it grow/shrink exactly with the message text.
             .widthIn(max = if (Chrome.railVisible()) 560.dp else 340.dp)
-            .height(36.dp)
+            .animateContentSize(animationSpec = Motion.waterSize())
+            .heightIn(min = 36.dp)
             .shadow(10.dp, RoundedCornerShape(percent = 50), clip = false)
             .clip(RoundedCornerShape(percent = 50))
             .background(scheme.onSurface)

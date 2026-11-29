@@ -9,6 +9,11 @@ import com.appprint.studio.core.model.SheetSettings
 import kotlinx.browser.document
 import kotlinx.browser.localStorage
 import kotlinx.browser.window
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import org.khronos.webgl.Int8Array
 import org.khronos.webgl.Uint8ClampedArray
 import org.khronos.webgl.toInt8Array
@@ -89,6 +94,29 @@ actual object PlatformActions {
     }
 
     // ------------------------------------------------------------- export
+
+    /**
+     * Awaits the browser's asynchronous image decode for every card photo (bounded so a
+     * broken file can never freeze the export). Without this, printing right after a reload
+     * drew the file name instead of the photo.
+     */
+    actual suspend fun prepareImagesForExport(cards: List<CardItem>) {
+        val handles = cards.mapNotNull { it.imageUri }.distinct()
+        if (handles.isEmpty()) return
+        withTimeoutOrNull(6_000) {
+            coroutineScope {
+                handles.forEach { handle ->
+                    launch {
+                        suspendCancellableCoroutine<Unit> { cont ->
+                            WebFileRegistry.imageReady(handle) {
+                                if (cont.isActive) cont.resume(Unit)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /** Real PDF bytes (DCTDecode/JPEG pages) — same generator contract as Android. */
     actual fun exportPdf(cards: List<CardItem>, settings: SheetSettings, pageCount: Int): ByteArray? = runCatching {

@@ -1,4 +1,4 @@
-﻿package com.appprint.studio.core.platform
+package com.appprint.studio.core.platform
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -141,6 +141,10 @@ actual object PlatformActions {
     }
 
     // ------------------------------------------------------------- export
+
+    actual suspend fun prepareImagesForExport(cards: List<com.appprint.studio.core.model.CardItem>) {
+        // Files on disk decode synchronously — nothing to await.
+    }
 
     actual fun exportPdf(cards: List<CardItem>, settings: SheetSettings, pageCount: Int): ByteArray? = runCatching {
         val pages = (0 until pageCount).map { page ->

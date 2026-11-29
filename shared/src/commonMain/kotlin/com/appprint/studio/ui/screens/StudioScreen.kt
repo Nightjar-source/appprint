@@ -1,9 +1,10 @@
-﻿@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.appprint.studio.ui.screens
 
 import com.appprint.studio.core.text.fmt
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -77,6 +78,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -117,6 +120,7 @@ fun StudioScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val showRail = Chrome.railVisible()
     val isExpanded = Chrome.isExpanded()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     Box(modifier = Modifier.fillMaxSize()) {
         // True edge-to-edge: the paper canvas fills the entire screen (no reserved band).
@@ -161,12 +165,12 @@ fun StudioScreen(
             visible = showRail && state.section != StudioSection.SHEET,
             // Official M3 Expressive tokens: spatial springs for slide/scale,
             // effects springs for fade — centered on the system motion scheme.
+            // The settings window now truly emerges from the screen edge, like a sheet of
+            // water: full-width travel on a light spring, no expensive scale of a big surface.
             enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                slideInHorizontally(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), initialOffsetX = { it / 5 }) +
-                scaleIn(initialScale = 0.94f, animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+                slideInHorizontally(animationSpec = Motion.waterOffset(), initialOffsetX = { if (rtl) -(it + 24) else it + 24 }),
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                slideOutHorizontally(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetX = { it / 5 }) +
-                scaleOut(targetScale = 0.94f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+                slideOutHorizontally(animationSpec = Motion.waterOffset(), targetOffsetX = { if (rtl) -(it + 24) else it + 24 }),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight(),
@@ -176,7 +180,7 @@ fun StudioScreen(
                     .width(floatingPanelWidth)
                     .fillMaxHeight(),
             ) {
-                SectionPanel(
+                SectionHost(
                     state = state,
                     viewModel = viewModel,
                     onReplaceImage = onReplaceImage,
@@ -189,12 +193,11 @@ fun StudioScreen(
         // --------------------------------------- bottom drawer (compact)
         AnimatedVisibility(
             visible = !showRail && state.section != StudioSection.SHEET,
+            // Phones: the drawer rises from the bottom edge with the same liquid spring.
             enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                slideInVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), initialOffsetY = { it / 4 }) +
-                scaleIn(initialScale = 0.92f, animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+                slideInVertically(animationSpec = Motion.waterOffset(), initialOffsetY = { it }),
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                slideOutVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(), targetOffsetY = { it / 4 }) +
-                scaleOut(targetScale = 0.92f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+                slideOutVertically(animationSpec = Motion.waterOffset(), targetOffsetY = { it }),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             SurfaceDrawer(
@@ -306,14 +309,43 @@ fun StudioScreen(
 
 /** Section dispatcher shared by the side panel and the compact bottom drawer. */
 @Composable
-private fun SectionPanel(
+private fun SectionHost(
     state: com.appprint.studio.ui.TabatiUiState,
     viewModel: TabatiViewModel,
     onReplaceImage: (Long) -> Unit,
     onClearAllRequest: () -> Unit,
     onRequestSwap: (Long) -> Unit,
 ) {
-    when (state.section) {
+    // Switching tabs morphs the content instead of hard-cutting it.
+    AnimatedContent(
+        targetState = state.section,
+        transitionSpec = {
+            (fadeIn(Motion.fast()) + slideInVertically(animationSpec = Motion.waterOffset()) { it / 24 }) togetherWith
+                (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.waterOffset()) { -it / 24 })
+        },
+        label = "settingsSection",
+    ) { section ->
+        SectionPanel(
+            section = section,
+            state = state,
+            viewModel = viewModel,
+            onReplaceImage = onReplaceImage,
+            onClearAllRequest = onClearAllRequest,
+            onRequestSwap = onRequestSwap,
+        )
+    }
+}
+
+@Composable
+private fun SectionPanel(
+    section: StudioSection,
+    state: com.appprint.studio.ui.TabatiUiState,
+    viewModel: TabatiViewModel,
+    onReplaceImage: (Long) -> Unit,
+    onClearAllRequest: () -> Unit,
+    onRequestSwap: (Long) -> Unit,
+) {
+    when (section) {
         StudioSection.PAPER -> PaperPanel(state = state, viewModel = viewModel)
         StudioSection.CARDS -> CardsPanel(state = state, viewModel = viewModel, onReplaceImage = onReplaceImage, onClearAllRequest = onClearAllRequest, onRequestSwap = onRequestSwap)
         StudioSection.ENHANCE -> EnhancePanel(state = state, viewModel = viewModel)
@@ -345,7 +377,7 @@ private fun SurfaceDrawer(
                 bottom = Chrome.bottomReserve(),
             ),
     ) {
-        SectionPanel(
+        SectionHost(
             state = state,
             viewModel = viewModel,
             onReplaceImage = onReplaceImage,

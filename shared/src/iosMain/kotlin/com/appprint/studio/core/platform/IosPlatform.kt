@@ -1,4 +1,4 @@
-﻿package com.appprint.studio.core.platform
+package com.appprint.studio.core.platform
 
 import com.appprint.studio.core.model.AppTheme
 import com.appprint.studio.core.model.CardItem
@@ -34,6 +34,8 @@ actual object PlatformActions {
     actual fun imageAsDataUri(path: String): String = ""
 
     actual fun downloadToDownloads(fileName: String, bytes: ByteArray): Boolean = false // iOS actuals are placeholders — wire on macOS
+
+    actual suspend fun prepareImagesForExport(cards: List<com.appprint.studio.core.model.CardItem>) = Unit
 
     actual fun exportPdf(cards: List<CardItem>, settings: SheetSettings, pageCount: Int): ByteArray? = null
 

@@ -80,6 +80,8 @@ object Str {
     const val card_type_header = "نوع البطاقة والقياس الرسمي"
     const val card_dims_w = "العرض (مم)"
     const val card_dims_h = "الطول (مم)"
+    const val custom_card_hint = "اكتب القياس بالملمتر ثم أضف الصورة — ستُطبع البطاقة بنفس هذه الأبعاد تماماً"
+    const val custom_card_create = "أضف صورة بهذا القياس"
     const val rotate_free = "زاوية الدوران الحر (360°)"
     const val plus_15 = "+15°"
     const val frame_on_card = "إطار"

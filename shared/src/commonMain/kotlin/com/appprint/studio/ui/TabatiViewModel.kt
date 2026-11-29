@@ -1,4 +1,4 @@
-﻿package com.appprint.studio.ui
+package com.appprint.studio.ui
 
 import com.appprint.studio.core.text.fmt
 
@@ -306,6 +306,41 @@ class TabatiViewModel : ViewModel() {
     }
 
     fun addSampleOfType(type: CardType) = addSamplesOfType(listOf(type))
+
+    /**
+     * Creates one empty CUSTOM-size card with the millimetres the user typed and returns its id,
+     * so the caller can open the image picker straight away. This is what makes «قياس مخصص»
+     * reachable even when no card is selected yet.
+     */
+    fun addCustomCard(widthMm: Float, heightMm: Float): Long {
+        pushUndo()
+        val id = nextId()
+        val w = widthMm.coerceIn(20f, 500f)
+        val h = heightMm.coerceIn(20f, 500f)
+        val card = CardItem(
+            id = id,
+            typeKey = CardType.CUSTOM.key,
+            name = CardType.CUSTOM.labelAr,
+            baseWidthMm = w,
+            baseHeightMm = h,
+            widthMm = w,
+            heightMm = h,
+            enhance = EnhanceSettings.IDENTITY,
+            detectedLabel = CardType.CUSTOM.labelAr,
+        )
+        _state.update { s ->
+            val combined = s.cards + card
+            val arranged = if (s.settings.autoArrangeOnAdd) {
+                SheetArranger.arrange(combined, s.settings, "smart", preserveManual = true).cards
+            } else combined
+            s.copy(
+                cards = arranged,
+                selectedCardId = id,
+                activePage = arranged.firstOrNull { it.id == id }?.page ?: (arranged.lastOrNull()?.page ?: 0),
+            )
+        }
+        return id
+    }
 
     fun addSamplesOfType(types: List<CardType>) {
         pushUndo()
@@ -651,6 +686,7 @@ class TabatiViewModel : ViewModel() {
             if (s.cards.isEmpty()) { toast(Str.empty_for_export); return@launch }
             setProcessing(true)
             val bytes = withContext(AppDispatchers.io) {
+                PlatformActions.prepareImagesForExport(s.cards)
                 PlatformActions.exportPdf(s.cards, s.settings, s.pageCount)
             }
             setProcessing(false)
@@ -675,6 +711,7 @@ class TabatiViewModel : ViewModel() {
             if (s.cards.isEmpty()) { toast(Str.empty_for_export); return@launch }
             setProcessing(true)
             val bytes = withContext(AppDispatchers.io) {
+                PlatformActions.prepareImagesForExport(s.cards)
                 PlatformActions.exportPdf(s.cards, s.settings, s.pageCount)
             }
             if (bytes == null) { setProcessing(false); toast(Str.empty_for_export); return@launch }
@@ -712,6 +749,7 @@ class TabatiViewModel : ViewModel() {
             if (s.cards.isEmpty()) { toast(Str.empty_for_export); return@launch }
             setProcessing(true)
             val bytes = withContext(AppDispatchers.io) {
+                PlatformActions.prepareImagesForExport(s.cards)
                 PlatformActions.exportPdf(s.cards, s.settings, s.pageCount)
             }
             if (bytes == null) { setProcessing(false); toast(Str.empty_for_export); return@launch }
@@ -732,6 +770,7 @@ class TabatiViewModel : ViewModel() {
             if (s.cards.isEmpty()) { toast(Str.empty_for_export); return@launch }
             setProcessing(true)
             val bytes = withContext(AppDispatchers.io) {
+                PlatformActions.prepareImagesForExport(s.cards)
                 PlatformActions.exportPng(s.activePage, s.cards, s.settings)
             }
             if (bytes == null) { setProcessing(false); toast(Str.empty_for_export); return@launch }
@@ -754,6 +793,7 @@ class TabatiViewModel : ViewModel() {
             if (s.cards.isEmpty()) { toast(Str.empty_for_export); return@launch }
             setProcessing(true)
             val bytes = withContext(AppDispatchers.io) {
+                PlatformActions.prepareImagesForExport(s.cards)
                 PlatformActions.exportPng(page, s.cards, s.settings)
             }
             setProcessing(false)
@@ -781,6 +821,7 @@ class TabatiViewModel : ViewModel() {
             var saved = 0
             for (page in 0 until s.pageCount) {
                 val bytes = withContext(AppDispatchers.io) {
+                    PlatformActions.prepareImagesForExport(s.cards)
                     PlatformActions.exportPng(page, s.cards, s.settings)
                 } ?: continue
                 val ok = withContext(AppDispatchers.io) {
@@ -806,6 +847,7 @@ class TabatiViewModel : ViewModel() {
             val s = _state.value
             if (s.cards.isEmpty()) { toast(Str.empty_for_export); return@launch }
             val html = withContext(AppDispatchers.io) {
+                PlatformActions.prepareImagesForExport(s.cards)
                 val pages = (0 until s.pageCount).map { p -> s.cards.filter { it.page == p } }
                 com.appprint.studio.core.export.HtmlExport.build(pages, s.settings.sheetWidthMm, s.settings.sheetHeightMm, s.settings.marginMm, s.settings.frame) { card ->
                     card.imageUri?.let { PlatformActions.imageAsDataUri(it) } ?: ""
