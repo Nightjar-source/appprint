@@ -132,6 +132,9 @@ fun AppRoot(
     adBanner: @Composable (Modifier) -> Unit = {},
     // Shows a full-screen interstitial, then runs the action when the ad is closed.
     showInterstitial: ((onClosed: () -> Unit) -> Unit)? = null,
+    // Robolectric/RenderShader test hosts cannot build Haze's AGSL runtime effect. Screenshot
+    // tests pass false to keep the exact same layout with a plain translucent fallback.
+    glassEnabled: Boolean = true,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -207,7 +210,7 @@ fun AppRoot(
             viewModel.consumeToast()
         }
 
-        CompositionLocalProvider(LocalLiquidGlass provides hazeState) {
+        CompositionLocalProvider(LocalLiquidGlass provides (if (glassEnabled) hazeState else null)) {
         Surface(
             color = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -226,7 +229,11 @@ fun AppRoot(
                     if (show != null) show(action) else action()
                 }
 
-                Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (glassEnabled) Modifier.hazeSource(hazeState) else Modifier),
+                ) {
                 StudioScreen(
                     viewModel = viewModel,
                     onImportMenu = { importMenuOpen = true },

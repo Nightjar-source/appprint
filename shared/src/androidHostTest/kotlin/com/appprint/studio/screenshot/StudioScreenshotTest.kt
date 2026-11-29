@@ -51,7 +51,7 @@ class StudioScreenshotTest {
     private fun renderStudio(withSamples: Boolean = true): TabatiViewModel {
         val vm = TabatiViewModel()
         rule.setContent {
-            com.appprint.studio.ui.AppRoot(viewModel = vm)
+            com.appprint.studio.ui.AppRoot(viewModel = vm, glassEnabled = false)
         }
         rule.waitForIdle()
         if (withSamples) {
@@ -64,7 +64,7 @@ class StudioScreenshotTest {
     @Test
     fun empty_sheet_first_launch() {
         rule.setContent {
-            com.appprint.studio.ui.AppRoot()
+            com.appprint.studio.ui.AppRoot(glassEnabled = false)
         }
         rule.waitForIdle()
         capture("01-empty-first-launch")
