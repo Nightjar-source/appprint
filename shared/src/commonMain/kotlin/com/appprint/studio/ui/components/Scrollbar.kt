@@ -1,8 +1,12 @@
 package com.appprint.studio.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -13,10 +17,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.appprint.studio.ui.theme.Motion
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
- * Translucent capsule scroll indicator drawn *behind* the content.
- * It never reserves layout space — the design's fake "scroll gutters" were just padding.
+ * Liquid-ghost scroll capsule: it appears on scroll, then melts away with the water spring.
+ * It never reserves layout space and is drawn behind the content, so scrolling stays buttery.
  */
 @Composable
 fun Modifier.overlayVerticalScrollbar(
@@ -24,8 +32,26 @@ fun Modifier.overlayVerticalScrollbar(
     width: Dp = 3.dp,
 ): Modifier {
     val barColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
+    val ghost = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        var hideJob: Job? = null
+        var first = true
+        snapshotFlow { state.value }.collect { _ ->
+            if (first) {
+                first = false
+                return@collect
+            }
+            hideJob?.cancel()
+            ghost.snapTo(1f)
+            hideJob = launch {
+                delay(1_400)
+                ghost.animateTo(0f, Motion.water())
+            }
+        }
+    }
     return drawBehind {
-        if (state.maxValue <= 0) return@drawBehind
+        val alpha = ghost.value
+        if (alpha <= 0.001f || state.maxValue <= 0) return@drawBehind
         val viewport = size.height
         val content = state.maxValue + viewport
         val minThumb = 40.dp.toPx().coerceAtMost(viewport)
@@ -34,7 +60,7 @@ fun Modifier.overlayVerticalScrollbar(
         val barW = width.toPx().coerceAtMost(size.width / 4f)
         val y = (state.value.toFloat() / state.maxValue.toFloat()) * (viewport - thumbH)
         drawRoundRect(
-            color = barColor,
+            color = barColor.copy(alpha = barColor.alpha * alpha),
             topLeft = Offset(size.width - barW - inset, y),
             size = Size(barW, thumbH),
             cornerRadius = CornerRadius(barW / 2f),

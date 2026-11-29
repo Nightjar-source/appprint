@@ -145,7 +145,9 @@ private fun PanelScaffold(
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = panelTopInset)
-            .shadow(20.dp, RoundedCornerShape(36.dp), clip = false)
+            // clip=true keeps the outgoing panel's shadow from flashing as a square band
+            // while sections cross-fade inside AnimatedContent.
+            .shadow(20.dp, RoundedCornerShape(36.dp), clip = true)
             .clip(RoundedCornerShape(36.dp))
             .background(
                 Brush.verticalGradient(
@@ -673,7 +675,11 @@ fun CardsPanel(
                         if (v.length <= 3 && v.all { it.isDigit() }) {
                             customW = v
                             v.toIntOrNull()?.takeIf { it in 20..500 }?.let { mm ->
-                                selected?.let { viewModel.resizeCard(it.id, mm.toFloat(), it.heightMm) }
+                                selected?.let { c ->
+                                    // Keep the photo's exact aspect — never add borders or crop.
+                                    val nh = (mm.toFloat() * c.heightMm / c.widthMm).coerceIn(20f, 500f)
+                                    viewModel.resizeCard(c.id, mm.toFloat(), nh)
+                                }
                             }
                         }
                     },
@@ -687,7 +693,10 @@ fun CardsPanel(
                         if (v.length <= 3 && v.all { it.isDigit() }) {
                             customH = v
                             v.toIntOrNull()?.takeIf { it in 20..500 }?.let { mm ->
-                                selected?.let { viewModel.resizeCard(it.id, it.widthMm, mm.toFloat()) }
+                                selected?.let { c ->
+                                    val nw = (mm.toFloat() * c.widthMm / c.heightMm).coerceIn(20f, 500f)
+                                    viewModel.resizeCard(c.id, nw, mm.toFloat())
+                                }
                             }
                         }
                     },
@@ -867,14 +876,24 @@ private fun CardEditorRow(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = formatDim(card.widthMm),
-                onValueChange = { v -> v.toFloatOrNull()?.let { viewModel.resizeCard(card.id, it.coerceIn(20f, 500f), card.heightMm) } },
+                onValueChange = { v ->
+                    v.toFloatOrNull()?.let { w ->
+                        val h = (w * card.heightMm / card.widthMm).coerceIn(20f, 500f)
+                        viewModel.resizeCard(card.id, w.coerceIn(20f, 500f), h)
+                    }
+                },
                 label = { Text(Str.card_dims_w) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
                 value = formatDim(card.heightMm),
-                onValueChange = { v -> v.toFloatOrNull()?.let { viewModel.resizeCard(card.id, card.widthMm, it.coerceIn(20f, 500f)) } },
+                onValueChange = { v ->
+                    v.toFloatOrNull()?.let { h ->
+                        val w = (h * card.widthMm / card.heightMm).coerceIn(20f, 500f)
+                        viewModel.resizeCard(card.id, w, h.coerceIn(20f, 500f))
+                    }
+                },
                 label = { Text(Str.card_dims_h) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),

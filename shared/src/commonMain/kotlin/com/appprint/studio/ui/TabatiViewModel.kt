@@ -234,6 +234,9 @@ class TabatiViewModel : ViewModel() {
         pushUndo()
         viewModelScope.launch {
             setProcessing(true)
+            val settingsNow = _state.value.settings
+            val printableW = maxOf(30f, settingsNow.sheetWidthMm - settingsNow.marginMm * 2f)
+            val printableH = maxOf(30f, settingsNow.sheetHeightMm - settingsNow.marginMm * 2f)
             val imported = withContext(AppDispatchers.io) {
                 sources.mapNotNull { source -> PlatformActions.importImage(source) }
             }
@@ -243,7 +246,9 @@ class TabatiViewModel : ViewModel() {
                 return@launch
             }
             val newCards = imported.map { img ->
-                val detection = SheetArranger.detectFromRatio(img.widthPx.toFloat(), img.heightPx.toFloat())
+                val detection = SheetArranger.detectFromRatio(
+                    img.widthPx.toFloat(), img.heightPx.toFloat(), img.dpi, printableW, printableH,
+                )
                 CardItem(
                     id = nextId(),
                     typeKey = detection.typeKey,

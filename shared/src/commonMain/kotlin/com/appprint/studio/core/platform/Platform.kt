@@ -19,6 +19,8 @@ data class ImportedImage(
     val widthPx: Int,
     val heightPx: Int,
     val cropped: Boolean,
+    /** Source scan density used to convert pixels to physical millimetres (1:1 print). */
+    val dpi: Float = 300f,
 )
 
 expect object PlatformActions {

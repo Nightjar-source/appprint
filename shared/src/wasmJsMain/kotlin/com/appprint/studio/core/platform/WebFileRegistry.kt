@@ -39,7 +39,8 @@ internal object WebFileRegistry {
     private val entries = LinkedHashMap<String, WebFileEntry>()
 
     private const val ORDER_KEY = "tabati:img:order"
-    private const val MAX_STORED = 24
+    private const val MAX_STORED = 32
+    private const val SNAPSHOT_KEY = "tabati.ui_state"
 
     private fun storageKey(handle: String) = "tabati:img:" + handle
     private fun metaKey(handle: String) = "tabati:imgmeta:" + handle
@@ -112,19 +113,7 @@ internal object WebFileRegistry {
             entry.widthPx = element.naturalWidth
             entry.heightPx = element.naturalHeight
             entry.image = element
-            try {
-                window.localStorage.setItem(metaKey(handle), "${entry.widthPx}x${entry.heightPx}")
-                // Persist a small JPEG instead of the full original — localStorage has a ~5MB cap.
-                window.localStorage.setItem(storageKey(handle), compactDataUri(element))
-                rememberStored(handle)
-            } catch (_: Throwable) {
-                // Quota exhausted: free the oldest cached photos, then retry once.
-                pruneOldImages(keep = handle)
-                runCatching {
-                    window.localStorage.setItem(storageKey(handle), compactDataUri(element))
-                    rememberStored(handle)
-                }
-            }
+            persist(entry, element)
             done()
         }
         element.addEventListener("error", { done() })
@@ -186,7 +175,31 @@ internal object WebFileRegistry {
             heightPx = height,
         )
         entries[handle] = entry
+        // Critical: imported cards point at this cropped handle. It MUST be persisted too,
+        // otherwise every auto-cropped photo vanishes after a page reload.
+        val img = document.createElement("img") as HTMLImageElement
+        img.onload = { persist(entry, img) }
+        img.src = dataUri
+        entry.image = img
         return entry
+    }
+
+    /** Persist a decoded image as a compact JPEG plus its pixel metadata. */
+    private fun persist(entry: WebFileEntry, img: HTMLImageElement) {
+        val handle = entry.handle
+        try {
+            window.localStorage.setItem(metaKey(handle), "${img.naturalWidth}x${img.naturalHeight}")
+            // localStorage has a ~5MB cap; keep a printable thumbnail instead of the full original.
+            window.localStorage.setItem(storageKey(handle), compactDataUri(img))
+            rememberStored(handle)
+        } catch (_: Throwable) {
+            // Quota exhausted: free the oldest unused photos, then retry once.
+            pruneOldImages(keep = handle)
+            runCatching {
+                window.localStorage.setItem(storageKey(handle), compactDataUri(img))
+                rememberStored(handle)
+            }
+        }
     }
 
     fun find(handle: String): WebFileEntry? = entries[handle] ?: restore(handle)
@@ -269,26 +282,36 @@ internal object WebFileRegistry {
             ?.toMutableList()
             ?: mutableListOf()
 
+    /** Handles still referenced by the saved session — they must never be evicted. */
+    private fun activeHandles(): Set<String> {
+        val json = runCatching { window.localStorage.getItem(SNAPSHOT_KEY) }.getOrNull() ?: return emptySet()
+        return Regex("web://[^\\s\"'\\\\,}\\]]+").findAll(json).map { it.value }.toSet()
+    }
+
+    private fun evict(handle: String) {
+        runCatching { window.localStorage.removeItem(storageKey(handle)) }
+        runCatching { window.localStorage.removeItem(metaKey(handle)) }
+    }
+
     private fun rememberStored(handle: String) {
-        val order = storedOrder()
-        order.remove(handle)
-        order.add(handle)
+        val active = activeHandles() + handle
+        val order = LinkedHashSet(active.toList() + storedOrder()).toMutableList()
+        // Oldest *unused* cached images go first; a photo still on the sheet is never dropped.
         while (order.size > MAX_STORED) {
-            val evicted = order.removeAt(0)
-            runCatching { window.localStorage.removeItem(storageKey(evicted)) }
-            runCatching { window.localStorage.removeItem(metaKey(evicted)) }
+            val idx = order.indexOfLast { it !in active }
+            if (idx < 0) break
+            evict(order.removeAt(idx))
         }
         runCatching { window.localStorage.setItem(ORDER_KEY, order.joinToString("|")) }
     }
 
     private fun pruneOldImages(keep: String) {
-        val order = storedOrder()
-        val drop = order.filter { it != keep }
-        for (handle in drop) {
-            runCatching { window.localStorage.removeItem(storageKey(handle)) }
-            runCatching { window.localStorage.removeItem(metaKey(handle)) }
+        val active = activeHandles() + keep
+        val order = storedOrder().ifEmpty { active.toList() }
+        for (handle in order) if (handle !in active) evict(handle)
+        runCatching {
+            window.localStorage.setItem(ORDER_KEY, (active.toList() + order.filter { it in active }).distinct().joinToString("|"))
         }
-        runCatching { window.localStorage.setItem(ORDER_KEY, keep) }
     }
 
     /**

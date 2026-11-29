@@ -4,21 +4,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.decodeToImageBitmap
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 
 /**
- * Web actual: imported browser files are cached as real bytes by [WebFileRegistry].
- * Decode them into a Compose ImageBitmap so the ORIGINAL photo is shown on the sheet,
- * not a predefined placeholder.
+ * Web actual: the imported browser file is cached by [WebFileRegistry] (or restored from
+ * localStorage after a reload). Wait for its bytes, then decode the REAL photo into a Compose
+ * ImageBitmap — never a placeholder — with a bounded wait so a missing cache cannot hang forever.
  */
 @Composable
-actual fun rememberCardBitmap(imageUri: String): ImageBitmap? = produceState<ImageBitmap?>(initialValue = null, imageUri) {
-    while (true) {
-        val bytes = WebFileRegistry.find(imageUri)?.bytes
-        if (bytes != null) {
-            value = runCatching { bytes.decodeToImageBitmap() }.getOrNull()
-            break
+actual fun rememberCardBitmap(imageUri: String): ImageBitmap? =
+    produceState<ImageBitmap?>(initialValue = null, imageUri) {
+        val entry = WebFileRegistry.find(imageUri)
+        if (entry != null) {
+            val bytes = withTimeoutOrNull(3_000) {
+                suspendCancellableCoroutine<ByteArray?> { cont ->
+                    WebFileRegistry.ensureBytes(entry) { result ->
+                        if (cont.isActive) cont.resume(result)
+                    }
+                }
+            }
+            value = bytes?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() }
         }
-        delay(50)
-    }
-}.value
+    }.value

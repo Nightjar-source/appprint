@@ -116,12 +116,25 @@ actual object PlatformActions {
             BitmapFactory.decodeFile(dest.absolutePath, finalBounds)
             if (finalBounds.outWidth <= 0) return null
 
+            // Use the scan's own DPI when present so a 1:1 scan is recognised at its real mm.
+            val dpi = runCatching {
+                val exif = androidx.exifinterface.media.ExifInterface(dest.absolutePath)
+                when (exif.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_RESOLUTION_UNIT, 0)) {
+                    androidx.exifinterface.media.ExifInterface.RESOLUTION_UNIT_INCHES.toInt() ->
+                        exif.getAttributeDouble(androidx.exifinterface.media.ExifInterface.TAG_X_RESOLUTION, 300.0).toFloat()
+                    androidx.exifinterface.media.ExifInterface.RESOLUTION_UNIT_CENTIMETERS.toInt() ->
+                        (exif.getAttributeDouble(androidx.exifinterface.media.ExifInterface.TAG_X_RESOLUTION, 118.0) * 2.54).toFloat()
+                    else -> 300f
+                }
+            }.getOrDefault(300f).takeIf { it in 24f..2400f } ?: 300f
+
             ImportedImage(
                 privatePath = dest.absolutePath,
                 displayName = name,
                 widthPx = finalBounds.outWidth,
                 heightPx = finalBounds.outHeight,
                 cropped = cropped,
+                dpi = dpi,
             )
         }.getOrNull()
     }

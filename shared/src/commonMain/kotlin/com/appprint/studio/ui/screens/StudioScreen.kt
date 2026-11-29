@@ -320,9 +320,12 @@ private fun SectionHost(
     AnimatedContent(
         targetState = state.section,
         transitionSpec = {
-            (fadeIn(Motion.fast()) + slideInVertically(animationSpec = Motion.waterOffset()) { it / 24 }) togetherWith
-                (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.waterOffset()) { -it / 24 })
+            // Only a short water fade+drift: the panel geometry itself never changes size, so
+            // no square corner or shadow can flash between the outgoing and incoming sections.
+            (fadeIn(Motion.fast()) + slideInVertically(animationSpec = Motion.waterOffset()) { it / 40 }) togetherWith
+                (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.waterOffset()) { -it / 40 })
         },
+        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(36.dp)),
         label = "settingsSection",
     ) { section ->
         SectionPanel(
