@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +56,7 @@ import kotlin.math.abs
  * M3 Expressive Island expand/collapse — driven by the spring engine, no frame-by-frame
  * manual work.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppSnackbar(
     message: String,
@@ -90,6 +90,10 @@ fun AppSnackbar(
             .graphicsLayer {
                 translationX = dragX
                 translationY = (1f - floatProgress) * -10f
+                // M3 Expressive island: the bubble springs up from 0.72 and settles at 1.
+                val wetScale = 0.72f + 0.28f * floatProgress
+                scaleX = wetScale
+                scaleY = wetScale
             }
             // Content-sized bubble: only a safety cap, no forced width and no empty gutter.
             // animateContentSize makes it grow/shrink exactly with the message text.
@@ -144,9 +148,8 @@ fun AppSnackbar(
             contentAlignment = Alignment.Center,
         ) {
             if (busy) {
-                CircularProgressIndicator(
+                androidx.compose.material3.LoadingIndicator(
                     color = scheme.onPrimaryContainer,
-                    strokeWidth = 2.dp,
                     modifier = Modifier.size(16.dp),
                 )
             } else {

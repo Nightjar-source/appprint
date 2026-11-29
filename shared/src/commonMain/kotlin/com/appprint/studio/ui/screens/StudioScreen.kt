@@ -168,9 +168,11 @@ fun StudioScreen(
             // The settings window now truly emerges from the screen edge, like a sheet of
             // water: full-width travel on a light spring, no expensive scale of a big surface.
             enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                slideInHorizontally(animationSpec = Motion.waterOffset(), initialOffsetX = { if (rtl) -(it + 24) else it + 24 }),
+                slideInHorizontally(animationSpec = Motion.waterOffset(), initialOffsetX = { if (rtl) -(it + 24) else it + 24 }) +
+                scaleIn(initialScale = 0.95f, animationSpec = Motion.water()),
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                slideOutHorizontally(animationSpec = Motion.waterOffset(), targetOffsetX = { if (rtl) -(it + 24) else it + 24 }),
+                slideOutHorizontally(animationSpec = Motion.waterOffset(), targetOffsetX = { if (rtl) -(it + 24) else it + 24 }) +
+                scaleOut(targetScale = 0.95f, animationSpec = Motion.water()),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight(),
@@ -195,9 +197,11 @@ fun StudioScreen(
             visible = !showRail && state.section != StudioSection.SHEET,
             // Phones: the drawer rises from the bottom edge with the same liquid spring.
             enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                slideInVertically(animationSpec = Motion.waterOffset(), initialOffsetY = { it }),
+                slideInVertically(animationSpec = Motion.waterOffset(), initialOffsetY = { it }) +
+                scaleIn(initialScale = 0.94f, animationSpec = Motion.water()),
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                slideOutVertically(animationSpec = Motion.waterOffset(), targetOffsetY = { it }),
+                slideOutVertically(animationSpec = Motion.waterOffset(), targetOffsetY = { it }) +
+                scaleOut(targetScale = 0.94f, animationSpec = Motion.fast()),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             SurfaceDrawer(
@@ -322,8 +326,10 @@ private fun SectionHost(
         transitionSpec = {
             // Only a short water fade+drift: the panel geometry itself never changes size, so
             // no square corner or shadow can flash between the outgoing and incoming sections.
-            (fadeIn(Motion.fast()) + slideInVertically(animationSpec = Motion.waterOffset()) { it / 40 }) togetherWith
-                (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.waterOffset()) { -it / 40 })
+            (fadeIn(Motion.fast()) + slideInVertically(animationSpec = Motion.waterOffset()) { it / 40 } +
+                scaleIn(initialScale = 0.98f, animationSpec = Motion.water())) togetherWith
+                (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.waterOffset()) { -it / 40 } +
+                    scaleOut(targetScale = 0.98f, animationSpec = Motion.fast()))
         },
         modifier = Modifier.fillMaxSize().clip(com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge),
         label = "settingsSection",

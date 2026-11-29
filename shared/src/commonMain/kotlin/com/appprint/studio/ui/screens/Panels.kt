@@ -685,7 +685,7 @@ fun CardsPanel(
                                 selected?.let { c ->
                                     // Keep the photo's exact aspect — never add borders or crop.
                                     val nh = (mm.toFloat() * c.heightMm / c.widthMm).coerceIn(20f, 500f)
-                                    viewModel.resizeCard(c.id, mm.toFloat(), nh)
+                                    viewModel.resizeCard(c.id, mm.toFloat(), nh, repack = true)
                                 }
                             }
                         }
@@ -702,7 +702,7 @@ fun CardsPanel(
                             v.toIntOrNull()?.takeIf { it in 20..500 }?.let { mm ->
                                 selected?.let { c ->
                                     val nw = (mm.toFloat() * c.widthMm / c.heightMm).coerceIn(20f, 500f)
-                                    viewModel.resizeCard(c.id, nw, mm.toFloat())
+                                    viewModel.resizeCard(c.id, nw, mm.toFloat(), repack = true)
                                 }
                             }
                         }
@@ -886,7 +886,7 @@ private fun CardEditorRow(
                 onValueChange = { v ->
                     v.toFloatOrNull()?.let { w ->
                         val h = (w * card.heightMm / card.widthMm).coerceIn(20f, 500f)
-                        viewModel.resizeCard(card.id, w.coerceIn(20f, 500f), h)
+                        viewModel.resizeCard(card.id, w.coerceIn(20f, 500f), h, repack = true)
                     }
                 },
                 label = { Text(Str.card_dims_w) },
@@ -898,7 +898,7 @@ private fun CardEditorRow(
                 onValueChange = { v ->
                     v.toFloatOrNull()?.let { h ->
                         val w = (h * card.widthMm / card.heightMm).coerceIn(20f, 500f)
-                        viewModel.resizeCard(card.id, w, h.coerceIn(20f, 500f))
+                        viewModel.resizeCard(card.id, w, h.coerceIn(20f, 500f), repack = true)
                     }
                 },
                 label = { Text(Str.card_dims_h) },

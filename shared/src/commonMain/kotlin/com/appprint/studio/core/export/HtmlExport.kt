@@ -83,15 +83,15 @@ object HtmlExport {
             "<div style=\"position:absolute;inset:-1.2mm;border:0.4mm dashed rgba(179,38,56,.7)\"></div>"
         } else ""
         val innerContent = if (src.isNotEmpty()) {
-            // contain, never cover: the printed sheet must show the complete imported photo.
-            "<img src=\"${escapeHtml(src)}\" alt=\"${escapeHtml(card.name)}\" style=\"width:100%;height:100%;object-fit:contain;display:block\">"
+            // The reference print engine uses cover: with the card sized to the photo's own
+            // aspect ratio this fills the card edge-to-edge — no borders and no crop.
+            "<img src=\"${escapeHtml(src)}\" alt=\"${escapeHtml(card.name)}\" style=\"width:100%;height:100%;object-fit:cover;display:block\">"
         } else {
             val bg = if (card.typeKey == "passport") "#17365A" else "#FDFAF1"
             val fg = if (card.typeKey == "passport") "#ffffff" else "#1c1c1c"
             "<div style=\"width:100%;height:100%;background:$bg;color:$fg;padding:3mm;text-align:center\"><div style=\"height:1.2mm;background:#006C47\"></div><div style=\"font-weight:900;font-size:11pt;margin-top:4mm\">${escapeHtml(card.name)}</div><div style=\"font-size:7pt;opacity:.75;margin-top:2mm\">OFFICIAL ID DOCUMENT</div></div>"
         }
-        val innerBg = if (card.typeKey == "passport") "#17365A" else "#FDFAF1"
-        val body = "<div style=\"position:absolute;left:50%;top:50%;width:${innerW}mm;height:${innerH}mm;transform:translate(-50%,-50%) rotate(${card.rotation}deg);overflow:hidden;background:$innerBg\">$innerContent</div>"
+        val body = "<div style=\"position:absolute;left:50%;top:50%;width:${innerW}mm;height:${innerH}mm;transform:translate(-50%,-50%) rotate(${card.rotation}deg);overflow:hidden\">$innerContent</div>"
         return "<div class=\"card\" style=\"left:${card.xMm}mm;top:${card.yMm}mm;width:${card.widthMm}mm;height:${card.heightMm}mm;transform:rotate(${totalAngle}deg);$border\">$body$guide</div>"
     }
 }

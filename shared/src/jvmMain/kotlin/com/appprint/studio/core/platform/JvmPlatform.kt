@@ -154,11 +154,14 @@ actual object PlatformActions {
                 if (file.isFile) javax.imageio.ImageIO.read(file) else null
             }.getOrNull()
             if (photo != null && photo.width > 0 && photo.height > 0) {
-                // Contain, never cover — the desktop export used to draw the NAME only.
-                val sc = kotlin.math.min(cw.toDouble() / photo.width, ch.toDouble() / photo.height)
-                val dw = (photo.width * sc).toInt().coerceAtLeast(1)
-                val dh = (photo.height * sc).toInt().coerceAtLeast(1)
-                g2.drawImage(photo, x + (cw - dw) / 2, y + (ch - dh) / 2, dw, dh, null)
+                // Cover, matching the reference: the card is already sized to the photo ratio,
+                // so the whole image fills the card with neither borders nor visible cropping.
+                val sc = kotlin.math.max(cw.toDouble() / photo.width, ch.toDouble() / photo.height)
+                val sw = (cw / sc).toInt().coerceAtLeast(1).coerceAtMost(photo.width)
+                val sh = (ch / sc).toInt().coerceAtLeast(1).coerceAtMost(photo.height)
+                val sx = ((photo.width - sw) / 2).coerceAtLeast(0)
+                val sy = ((photo.height - sh) / 2).coerceAtLeast(0)
+                g2.drawImage(photo, sx, sy, sx + sw, sy + sh, x, y, x + cw, y + ch, null)
             } else {
                 g2.color = java.awt.Color(0x161D19)
                 g2.font = g2.font.deriveFont(java.awt.Font.BOLD, (ch * 0.16f).coerceIn(8f, 64f))

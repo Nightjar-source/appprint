@@ -142,21 +142,20 @@ object SheetRenderer {
             bmp.recycle()
             bmp = enhanced
         }
-        // Contain, never cover: the printed card shows the WHOLE imported photo. Cover
-        // silently cut off card edges/number and looked like a corrupted image on paper.
-        val scale = min(innerW / bmp.width, innerH / bmp.height)
-        val dw = bmp.width * scale
-        val dh = bmp.height * scale
-        val left = (innerW - dw) / 2f
-        val top = (innerH - dh) / 2f
-        val dst = Rect(
-            left.toInt().coerceAtLeast(0),
-            top.toInt().coerceAtLeast(0),
-            (left + dw).toInt().coerceAtMost(innerW.toInt()),
-            (top + dh).toInt().coerceAtMost(innerH.toInt()),
+        // Cover, like the reference print engine: the card dimensions already follow the
+        // photo's aspect ratio, so this fills edge-to-edge with no borders and no visible crop.
+        val scale = max(innerW / bmp.width, innerH / bmp.height)
+        val sw = innerW / scale
+        val sh = innerH / scale
+        val src = Rect(
+            ((bmp.width - sw) / 2f).toInt().coerceAtLeast(0),
+            ((bmp.height - sh) / 2f).toInt().coerceAtLeast(0),
+            (bmp.width / 2f + sw / 2f).toInt().coerceAtMost(bmp.width),
+            (bmp.height / 2f + sh / 2f).toInt().coerceAtMost(bmp.height),
         )
+        val dst = Rect(0, 0, innerW.toInt(), innerH.toInt())
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(bmp, null, dst, paint)
+        canvas.drawBitmap(bmp, src, dst, paint)
         bmp.recycle()
         return true
     }

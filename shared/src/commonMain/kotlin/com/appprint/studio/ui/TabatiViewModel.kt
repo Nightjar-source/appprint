@@ -390,24 +390,25 @@ class TabatiViewModel : ViewModel() {
     }
 
     /** Apply an official Iraqi type to a card — dims + name + reset auto-shrink. */
-    fun applyCardType(id: Long, type: CardType) {
+    fun applyCardType(id: Long, type: CardType, repackCards: Boolean = true) {
         pushUndo()
         _state.update { s ->
+            val changed = s.cards.map { c ->
+                if (c.id != id) c
+                else c.copy(
+                    typeKey = type.key,
+                    name = type.labelAr,
+                    baseWidthMm = type.widthMm,
+                    baseHeightMm = type.heightMm,
+                    widthMm = type.widthMm,
+                    heightMm = type.heightMm,
+                    autoRotated = false,
+                    autoShrunk = false,
+                    detectedLabel = "تم ضبط القياس إلى ${type.labelAr}",
+                )
+            }
             s.copy(
-                cards = s.cards.map { c ->
-                    if (c.id != id) c
-                    else c.copy(
-                        typeKey = type.key,
-                        name = type.labelAr,
-                        baseWidthMm = type.widthMm,
-                        baseHeightMm = type.heightMm,
-                        widthMm = type.widthMm,
-                        heightMm = type.heightMm,
-                        autoRotated = false,
-                        autoShrunk = false,
-                        detectedLabel = "تم ضبط القياس إلى ${type.labelAr}",
-                    )
-                },
+                cards = if (repackCards) repack(changed) else changed,
                 toast = TabatiToast("تم ضبط القياس إلى ${type.labelAr}"),
             )
         }
@@ -496,21 +497,24 @@ class TabatiViewModel : ViewModel() {
         return deg
     }
 
-    /** Resize handle (mm), minimum 20 mm, never beyond sheet. No undo per event. */
-    fun resizeCard(id: Long, widthMm: Float, heightMm: Float) = _state.update { s ->
+    /**
+     * Resize handle (mm), minimum 20 mm, never beyond sheet. No undo per event.
+     * [repack] re-runs the strict zero-overlap packer after a committed size change from the
+     * settings panel; drag handles leave it false so dragging stays smooth.
+     */
+    fun resizeCard(id: Long, widthMm: Float, heightMm: Float, repack: Boolean = false) = _state.update { s ->
         val bound = if (s.settings.frame.guides) s.settings.marginMm else 0f
         val maxW = maxOf(20f, s.settings.sheetWidthMm - bound - (s.cards.firstOrNull { it.id == id }?.xMm ?: 0f))
         val maxH = maxOf(20f, s.settings.sheetHeightMm - bound - (s.cards.firstOrNull { it.id == id }?.yMm ?: 0f))
-        s.copy(
-            cards = s.cards.map { c ->
-                if (c.id != id) c
-                else {
-                    val w = widthMm.coerceIn(20f, maxW)
-                    val h = heightMm.coerceIn(20f, maxH)
-                    c.copy(baseWidthMm = w, baseHeightMm = h, widthMm = w, heightMm = h)
-                }
-            },
-        )
+        val resized = s.cards.map { c ->
+            if (c.id != id) c
+            else {
+                val w = widthMm.coerceIn(20f, maxW)
+                val h = heightMm.coerceIn(20f, maxH)
+                c.copy(baseWidthMm = w, baseHeightMm = h, widthMm = w, heightMm = h)
+            }
+        }
+        s.copy(cards = if (repack) repack(resized) else resized)
     }
 
     fun renameCard(id: Long, name: String) {

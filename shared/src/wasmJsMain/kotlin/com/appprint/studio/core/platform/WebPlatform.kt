@@ -367,13 +367,14 @@ private fun renderSheet(
         if (image != null && image.naturalWidth > 0 && image.naturalHeight > 0) {
             val naturalW = image.naturalWidth.toDouble()
             val naturalH = image.naturalHeight.toDouble()
-            // Contain (never crop): the entire imported photo stays visible on paper.
-            val scale = kotlin.math.min(cw / naturalW, ch / naturalH)
-            val dw = naturalW * scale
-            val dh = naturalH * scale
-            val dx = (cw - dw) / 2.0
-            val dy = (ch - dh) / 2.0
-            ctx.drawImage(image, 0.0, 0.0, naturalW, naturalH, dx, dy, dw, dh)
+            // Cover, exactly like the reference engine: card size already matches the photo
+            // ratio, so this fills the card with no empty borders and no visible crop.
+            val scale = kotlin.math.max(cw / naturalW, ch / naturalH)
+            val sw = cw / scale
+            val sh = ch / scale
+            val sx = (naturalW - sw) / 2.0
+            val sy = (naturalH - sh) / 2.0
+            ctx.drawImage(image, sx, sy, sw, sh, 0.0, 0.0, cw, ch)
         } else {
             val fontSize = (ch * 0.16).coerceIn(8.0, 64.0)
             ctx.font = "700 ${fontSize.toInt()}px system-ui, sans-serif"

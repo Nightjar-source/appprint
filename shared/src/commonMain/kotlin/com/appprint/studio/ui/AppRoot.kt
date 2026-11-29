@@ -381,6 +381,7 @@ fun AppRoot(
 
 // ---------------------------------------------------------- top bar
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FloatingTopBar(
     state: com.appprint.studio.ui.TabatiUiState,
@@ -563,9 +564,10 @@ private fun FloatingTopBar(
                 label = "pdfBusy",
             ) { busy ->
                 if (busy) {
-                    androidx.compose.material3.CircularProgressIndicator(
+                    // M3 Expressive morphing loading indicator (official replacement for the
+                    // indeterminate spinner) — a shape that morphs while the PDF is built.
+                    androidx.compose.material3.LoadingIndicator(
                         color = scheme.onPrimary,
-                        strokeWidth = 2.dp,
                         modifier = Modifier.size(16.dp),
                     )
                 } else {

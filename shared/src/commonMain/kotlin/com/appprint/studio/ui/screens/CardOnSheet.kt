@@ -221,8 +221,9 @@ internal fun CardOnSheet(
                 Image(
                     bitmap = bitmap,
                     contentDescription = card.name,
-                    // Contain — the whole photo the user imported stays visible (never cropped).
-                    contentScale = ContentScale.Fit,
+                    // Cover — with the card sized to the photo's ratio this fills the whole
+                    // card with no empty borders and no visible crop (matches the HTML engine).
+                    contentScale = ContentScale.Crop,
                     colorFilter = enhanceColorFilterOrNull(card.enhance, state.compareBefore),
                     modifier = Modifier.fillMaxSize(),
                 )
