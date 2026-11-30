@@ -302,7 +302,7 @@ fun AppRoot(
                         CircleActionButton(
                             onClick = { importMenuOpen = true },
                             contentDescription = Str.add_images,
-                            size = 48.dp,
+                            size = 56.dp,
                             container = MaterialTheme.colorScheme.primary,
                             tint = MaterialTheme.colorScheme.onPrimary,
                         ) {
@@ -750,7 +750,7 @@ private fun FloatingNavPill(
         val addInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(56.dp)
                 .shadow(12.dp, StudioShapes.full, clip = false)
                 .clip(StudioShapes.full)
                 .background(scheme.primary)

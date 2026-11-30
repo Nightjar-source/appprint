@@ -113,11 +113,7 @@ import com.appprint.studio.ui.components.PanelChoiceChip
 import com.appprint.studio.ui.components.PanelSectionHeader
 import com.appprint.studio.ui.components.PanelSliderRow
 import com.appprint.studio.ui.components.PanelToggleRow
-import com.appprint.studio.ui.components.LocalLiquidGlass
 import com.appprint.studio.ui.components.fogEdges
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.strings.Str
@@ -148,31 +144,23 @@ private fun PanelScaffold(
     // M3 Expressive XXL outer corner with optical inner roundness (48 − 14 = 34 dp).
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
+    // Material 3 Expressive surface: an opaque tonal container (not glass), elevated and
+    // fully rounded. The glass treatment belongs to transient chrome only (top bar, nav).
     val schemeColor = scheme.surfaceContainerLow
-    val haze = LocalLiquidGlass.current
     Column(
         modifier = Modifier
             .fillMaxHeight()
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = panelTopInset)
-            // The settings window is a floating glass sheet, not an opaque colour block:
-            // it samples the canvas behind it on both phone and large screens.
-            .shadow(14.dp, outer, clip = true)
+            .shadow(16.dp, outer, clip = true)
             .clip(outer)
-            .then(
-                if (haze != null) {
-                    Modifier.hazeBlur(HazeInput.Backdrop(haze), HazeMaterials.ultraThin(schemeColor))
-                } else {
-                    Modifier.background(schemeColor.copy(alpha = 0.78f), outer)
-                },
-            )
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.08f),
-                        Color.Transparent,
-                        Color.Black.copy(alpha = 0.03f),
+                        schemeColor,
+                        scheme.surfaceContainer,
+                        schemeColor,
                     ),
                 ),
                 outer,

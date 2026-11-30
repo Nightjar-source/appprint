@@ -21,9 +21,10 @@ import androidx.window.core.layout.WindowWidthSizeClass
  * Top bar floats edge-to-edge with the content scrolling beneath,
  * bottom pill (compact) or floating rail (medium+).
  *
- * Reference heights (design px == dp):
- *  - top bar: 48dp compact portrait · 40dp phone landscape · 46dp medium+ · 44dp expanded
- *  - top gap 6dp · bottom pill 56dp
+ * Material 3 / Compose sizing:
+ *  - small top app bar: 64dp (56dp in short landscape) per Material 3 specs
+ *  - compact navigation bar: 56dp (M3 Expressive ShortNavigationBar)
+ *  - navigation rail: 80dp wide per Material 3 specs
  */
 object Chrome {
     val EdgeInset: Dp = 12.dp
@@ -39,10 +40,8 @@ object Chrome {
             val w = info.containerSize.width.toDp()
             val h = info.containerSize.height.toDp()
             when {
-                w >= 840.dp -> 46.dp
-                w < 600.dp && h < 480.dp -> 40.dp
-                w < 600.dp -> 48.dp
-                else -> 44.dp
+                w < 600.dp && h < 480.dp -> 56.dp
+                else -> 64.dp
             }
         }
     }
@@ -97,6 +96,6 @@ object Chrome {
     @Composable
     fun isFoldableTabletop(): Boolean = currentWindowAdaptiveInfo().windowPosture.isTabletop
 
-    /** Rail (design: 768.dp) unchanged; width wraps content like the design's aside. */
-    fun railWidth(): Dp = 72.dp
+    /** Material 3 navigation rail width (80dp), also used as the adaptive breakpoint inset. */
+    fun railWidth(): Dp = 80.dp
 }
