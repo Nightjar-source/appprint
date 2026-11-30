@@ -370,6 +370,9 @@ class TabatiViewModel : ViewModel() {
         }
     }
 
+    /** Optional scanner-edge trimming (saved with the document settings). */
+    fun setAutoCropEdges(enabled: Boolean) = updateSettings { it.copy(autoCropEdges = enabled) }
+
     /** Add one (empty) sheet — kept until the user deletes it. */
     /** Auto-crop white scanner borders of the selected card's image, rewriting it in place. */
     fun autoCropSelected() {
@@ -524,6 +527,33 @@ class TabatiViewModel : ViewModel() {
             }
         }
         s.copy(cards = if (repack) repack(resized, preserveManual = false) else resized)
+    }
+
+    /** Long-press action: trim scanner borders on every card that has an image. */
+    fun autoCropAll() {
+        val targets = _state.value.cards.filter { !it.imageUri.isNullOrEmpty() }
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            setProcessing(true)
+            val changed = withContext(AppDispatchers.io) {
+                targets.mapNotNull { c ->
+                    val newPath = PlatformActions.autoCropImage(c.imageUri!!, c.id)
+                    if (newPath != null) c.id to newPath else null
+                }
+            }
+            setProcessing(false)
+            if (changed.isEmpty()) { toast(Str.cropped_none); return@launch }
+            val map = changed.toMap()
+            _state.update { s ->
+                s.copy(
+                    cards = s.cards.map { c ->
+                        val p = map[c.id] ?: return@map c
+                        c.copy(imageUri = p, enhancedImageUri = p)
+                    },
+                    toast = TabatiToast(Str.crop_all_done),
+                )
+            }
+        }
     }
 
     fun renameCard(id: Long, name: String) {

@@ -339,6 +339,7 @@ private fun SectionHost(
                     scaleOut(targetScale = 0.98f, animationSpec = Motion.fast()))
         },
         modifier = Modifier.fillMaxSize().clip(com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge),
+        contentAlignment = Alignment.TopStart,
         label = "settingsSection",
     ) { section ->
         SectionPanel(

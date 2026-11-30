@@ -245,6 +245,8 @@ data class SheetSettings(
     val allowMultiPage: Boolean = true,
     /** «شبكة المعاينة المليمترية» — 10 mm grid on the on-screen sheet. */
     val showGrid: Boolean = true,
+    /** Optional scanner-edge trimming; applied on import and available as a manual action. */
+    val autoCropEdges: Boolean = false,
     val frame: SheetFrame = SheetFrame(),
 ) {
     private val base: PaperPreset get() = PaperPreset.fromKey(presetKey)

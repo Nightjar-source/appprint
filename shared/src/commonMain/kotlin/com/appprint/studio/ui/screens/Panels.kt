@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,7 +114,11 @@ import com.appprint.studio.ui.components.PanelChoiceChip
 import com.appprint.studio.ui.components.PanelSectionHeader
 import com.appprint.studio.ui.components.PanelSliderRow
 import com.appprint.studio.ui.components.PanelToggleRow
+import com.appprint.studio.ui.components.LocalLiquidGlass
 import com.appprint.studio.ui.components.fogEdges
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.strings.Str
@@ -144,9 +149,10 @@ private fun PanelScaffold(
     // M3 Expressive XXL outer corner with optical inner roundness (48 − 14 = 34 dp).
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
-    // Material 3 Expressive surface: an opaque tonal container (not glass), elevated and
-    // fully rounded. The glass treatment belongs to transient chrome only (top bar, nav).
+    // Frosted tonal surface: a real Material back drop blurred + a translucent tonal layer.
+    // Not a flat opaque colour block, but not transparent glass either.
     val schemeColor = scheme.surfaceContainerLow
+    val haze = LocalLiquidGlass.current
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -155,12 +161,19 @@ private fun PanelScaffold(
             .padding(top = panelTopInset)
             .shadow(16.dp, outer, clip = true)
             .clip(outer)
+            .then(
+                if (haze != null) {
+                    Modifier.hazeBlur(HazeInput.Backdrop(haze), HazeMaterials.thin(schemeColor))
+                } else {
+                    Modifier.background(schemeColor.copy(alpha = 0.86f), outer)
+                },
+            )
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        schemeColor,
-                        scheme.surfaceContainer,
-                        schemeColor,
+                        schemeColor.copy(alpha = 0.62f),
+                        scheme.surfaceContainer.copy(alpha = 0.58f),
+                        schemeColor.copy(alpha = 0.62f),
                     ),
                 ),
                 outer,
@@ -1246,11 +1259,12 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             )
             ActionPill(
                 icon = Icons.Filled.Crop,
-                label = Str.auto_crop,
+                label = Str.auto_crop_all,
                 container = scheme.secondaryContainer,
                 onContainer = scheme.onSecondaryContainer,
                 enabled = !state.processing,
                 onClick = viewModel::autoCropSelected,
+                onLongClick = viewModel::autoCropAll,
             )
             ActionPill(
                 label = if (state.compareBefore) Str.compare_after else Str.compare_before,
@@ -1279,6 +1293,11 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             title = Str.shadow_lift,
             checked = selected.enhance.shadowLift,
             onCheckedChange = { v -> viewModel.updateSelectedEnhance { it.copy(shadowLift = v) } },
+        )
+        PanelToggleRow(
+            title = Str.optional_edge_crop,
+            checked = state.settings.autoCropEdges,
+            onCheckedChange = viewModel::setAutoCropEdges,
         )
 
         // فلاتر التحسين السريعة — نفس نمط أيقونات نافذة «Filter» (صورة + سطور) وبأسماء عربية
@@ -1409,6 +1428,7 @@ private fun ActionPill(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Row(
@@ -1416,7 +1436,19 @@ private fun ActionPill(
             .clip(StudioShapes.full)
             .background(container.copy(alpha = if (enabled) 1f else 0.4f))
             .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = enabled,
+                        onClick = onClick,
+                        onLongClick = { onLongClick() },
+                    )
+                } else {
+                    Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+                },
+            )
             .semantics { role = Role.Button }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

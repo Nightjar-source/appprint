@@ -912,8 +912,8 @@ private fun FloatingRail(
             droplet.animateTo(targetY, Motion.navIndicator())
         }
     }
-    val indW = 56.dp
-    val indH = 32.dp
+    val indW = 48.dp
+    val indH = 28.dp
     // Content coordinates come from the scrolled Column, so the droplet subtracts the scroll
     // offset in the draw phase — it stays glued to its icon instead of drifting when the rail scrolls.
     val railScroll = rememberScrollState()
@@ -1008,8 +1008,8 @@ private fun RailItem(
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onSelect)
             .semantics { role = Role.Tab }
-            .height(72.dp)
-            .padding(vertical = 8.dp),
+            .height(64.dp)
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -1024,7 +1024,7 @@ private fun RailItem(
                 contentDescription = destination.label,
                 tint = contentColor,
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(22.dp)
                     .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
             )
             if (badge != null) {
@@ -1049,7 +1049,7 @@ private fun RailItem(
         }
         Text(
             text = destination.label,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold),
             color = contentColor,
             textAlign = TextAlign.Center,
             maxLines = 2,

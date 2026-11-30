@@ -99,7 +99,7 @@ object Chrome {
     /** Material 3 navigation rail width (80dp), also used as the adaptive breakpoint inset. */
     fun railWidth(): Dp = 80.dp
 
-    /** Adaptive rail width: standard 80dp, wider 96dp on expanded screens/tablets. */
+    /** Compact rail stays slim (72dp); expanded screens use the full 80dp rail. */
     @Composable
-    fun adaptiveRailWidth(): Dp = if (isExpanded()) 96.dp else railWidth()
+    fun adaptiveRailWidth(): Dp = if (isExpanded()) railWidth() else 72.dp
 }
