@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.Typeface
 import com.appprint.studio.core.image.EnhanceMath
+import com.appprint.studio.core.export.PrintGeometry
 import com.appprint.studio.core.model.CardItem
 import com.appprint.studio.core.model.FrameStyle
 import com.appprint.studio.core.model.SheetBackground
@@ -144,14 +145,12 @@ object SheetRenderer {
         }
         // Cover, like the reference print engine: the card dimensions already follow the
         // photo's aspect ratio, so this fills edge-to-edge with no borders and no visible crop.
-        val scale = max(innerW / bmp.width, innerH / bmp.height)
-        val sw = innerW / scale
-        val sh = innerH / scale
+        val crop = PrintGeometry.cover(bmp.width, bmp.height, innerW, innerH)
         val src = Rect(
-            ((bmp.width - sw) / 2f).toInt().coerceAtLeast(0),
-            ((bmp.height - sh) / 2f).toInt().coerceAtLeast(0),
-            (bmp.width / 2f + sw / 2f).toInt().coerceAtMost(bmp.width),
-            (bmp.height / 2f + sh / 2f).toInt().coerceAtMost(bmp.height),
+            (crop.x * bmp.width).toInt().coerceAtLeast(0),
+            (crop.y * bmp.height).toInt().coerceAtLeast(0),
+            ((crop.x + crop.width) * bmp.width).toInt().coerceAtMost(bmp.width),
+            ((crop.y + crop.height) * bmp.height).toInt().coerceAtMost(bmp.height),
         )
         val dst = Rect(0, 0, innerW.toInt(), innerH.toInt())
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)

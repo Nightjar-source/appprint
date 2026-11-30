@@ -133,44 +133,65 @@ actual object PlatformActions {
                 ((settings.sheetHeightMm - settings.marginMm * 2) * pxPerMm).toInt(),
             )
         }
+        if (settings.frame.sheet && settings.frame.thickness > 0f && settings.frame.colorHex != 0L) {
+            g.color = java.awt.Color(settings.frame.colorHex.toInt())
+            g.stroke = java.awt.BasicStroke(maxOf(1f, settings.frame.thickness * 2f))
+            g.drawRect(1, 1, w - 2, h - 2)
+        }
         for (card in cards.filter { it.page == page }) {
             val x = (card.xMm * pxPerMm).toInt()
             val y = (card.yMm * pxPerMm).toInt()
             val cw = (card.widthMm * pxPerMm).toInt()
             val ch = (card.heightMm * pxPerMm).toInt()
-            // Rotate the whole card (free rotation + tilt) around its centre, and clip every
-            // drawing to the card rect so nothing spills onto a neighbouring card.
             val g2 = g.create() as java.awt.Graphics2D
-            g2.clip(java.awt.geom.Rectangle2D.Float(x.toFloat(), y.toFloat(), cw.toFloat(), ch.toFloat()))
             g2.rotate(
-                Math.toRadians(card.totalRotation.toDouble()),
+                Math.toRadians(com.appprint.studio.core.export.PrintGeometry.rotationDegrees(card).toDouble()),
                 (x + cw / 2).toDouble(),
                 (y + ch / 2).toDouble(),
             )
-            g2.color = java.awt.Color(0xFDFAF1)
-            g2.fillRoundRect(x, y, cw, ch, 12, 12)
+            // Only the artwork is clipped; the frame and cut guides may sit outside it.
+            val art = g2.create() as java.awt.Graphics2D
+            art.clip(java.awt.geom.Rectangle2D.Float(x.toFloat(), y.toFloat(), cw.toFloat(), ch.toFloat()))
+            art.color = if (card.typeKey == "passport") java.awt.Color(0x17365A) else java.awt.Color(0xFDFAF1)
+            art.fillRect(x, y, cw, ch)
+            val uri = card.enhancedImageUri?.takeIf { it.isNotEmpty() } ?: card.imageUri
             val photo = runCatching {
-                val file = File((card.imageUri ?: "").removePrefix("file://"))
+                val file = File((uri ?: "").removePrefix("file://"))
                 if (file.isFile) javax.imageio.ImageIO.read(file) else null
             }.getOrNull()
             if (photo != null && photo.width > 0 && photo.height > 0) {
-                // Cover, matching the reference: the card is already sized to the photo ratio,
-                // so the whole image fills the card with neither borders nor visible cropping.
-                val sc = kotlin.math.max(cw.toDouble() / photo.width, ch.toDouble() / photo.height)
-                val sw = (cw / sc).toInt().coerceAtLeast(1).coerceAtMost(photo.width)
-                val sh = (ch / sc).toInt().coerceAtLeast(1).coerceAtMost(photo.height)
-                val sx = ((photo.width - sw) / 2).coerceAtLeast(0)
-                val sy = ((photo.height - sh) / 2).coerceAtLeast(0)
-                g2.drawImage(photo, sx, sy, sx + sw, sy + sh, x, y, x + cw, y + ch, null)
+                val crop = com.appprint.studio.core.export.PrintGeometry.cover(
+                    photo.width, photo.height, cw.toFloat(), ch.toFloat(),
+                )
+                art.drawImage(
+                    photo,
+                    (crop.x * photo.width).toInt(), (crop.y * photo.height).toInt(),
+                    ((crop.x + crop.width) * photo.width).toInt().coerceAtMost(photo.width),
+                    ((crop.y + crop.height) * photo.height).toInt().coerceAtMost(photo.height),
+                    x, y, x + cw, y + ch, null,
+                )
             } else {
-                g2.color = java.awt.Color(0x161D19)
-                g2.font = g2.font.deriveFont(java.awt.Font.BOLD, (ch * 0.16f).coerceIn(8f, 64f))
-                val fm = g2.fontMetrics
-                g2.drawString(card.name, x + (cw - fm.stringWidth(card.name)) / 2, y + ch / 2)
+                art.color = java.awt.Color(0x161D19)
+                art.font = art.font.deriveFont(java.awt.Font.BOLD, (ch * 0.16f).coerceIn(8f, 64f))
+                val fm = art.fontMetrics
+                art.drawString(card.name, x + (cw - fm.stringWidth(card.name)) / 2, y + ch / 2)
             }
-            g2.color = java.awt.Color(0x006C47)
-            g2.stroke = java.awt.BasicStroke(2f)
-            g2.drawRoundRect(x, y, cw, ch, 12, 12)
+            art.dispose()
+
+            if (settings.frame.card && card.border && settings.frame.thickness > 0f && settings.frame.colorHex != 0L) {
+                g2.color = java.awt.Color(settings.frame.colorHex.toInt())
+                g2.stroke = java.awt.BasicStroke(maxOf(1f, settings.frame.thickness * 2f))
+                g2.drawRect(x, y, cw, ch)
+            }
+            if (settings.frame.guides && card.guides) {
+                val bleed = (1.2f * pxPerMm).toInt().coerceAtLeast(1)
+                g2.color = java.awt.Color(179, 38, 56, 184)
+                g2.stroke = java.awt.BasicStroke(
+                    maxOf(1f, pxPerMm * 0.35f), java.awt.BasicStroke.CAP_BUTT,
+                    java.awt.BasicStroke.JOIN_MITER, 10f, floatArrayOf(14f, 14f), 0f,
+                )
+                g2.drawRect(x - bleed, y - bleed, cw + bleed * 2, ch + bleed * 2)
+            }
             g2.dispose()
         }
         g.dispose()

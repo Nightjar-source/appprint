@@ -1,6 +1,7 @@
 package com.appprint.studio.core.platform
 
 import com.appprint.studio.core.export.HtmlExport
+import com.appprint.studio.core.export.PrintGeometry
 import com.appprint.studio.core.model.AppTheme
 import com.appprint.studio.core.pdf.PdfBuilder
 import com.appprint.studio.core.model.CardItem
@@ -344,6 +345,12 @@ private fun renderSheet(
         )
     }
 
+    if (settings.frame.sheet && settings.frame.thickness > 0f && settings.frame.colorHex != 0L) {
+        setStroke(ctx, colorHexCss(settings.frame.colorHex))
+        ctx.lineWidth = max(1.0, settings.frame.thickness.toDouble() * 2)
+        ctx.strokeRect(1.0, 1.0, width.toDouble() - 2, height.toDouble() - 2)
+    }
+
     for (card in cards.filter { it.page == page }) {
         val x = card.xMm.toDouble() * pxPerMm
         val y = card.yMm.toDouble() * pxPerMm
@@ -352,29 +359,27 @@ private fun renderSheet(
 
         ctx.save()
         ctx.translate(x + cw / 2, y + ch / 2)
-        ctx.rotate(card.totalRotation.toDouble() * PI / 180.0)
+        ctx.rotate(PrintGeometry.rotationDegrees(card).toDouble() * PI / 180.0)
         ctx.translate(-cw / 2, -ch / 2)
-        // Clip every card to its own rectangle so a rotation or a restored image
-        // can never spill into its neighbours on the printed page.
+
+        // Same clip + cover geometry as the Android and Windows engines.
+        ctx.save()
         ctx.beginPath()
         ctx.rect(0.0, 0.0, cw, ch)
         ctx.clip()
-
         setFill(ctx, if (card.typeKey == "passport") "#17365a" else "#fdfaf1")
         ctx.fillRect(0.0, 0.0, cw, ch)
-
-        val image = card.imageUri?.let { WebFileRegistry.find(it)?.image }
+        val imageUri = card.enhancedImageUri?.takeIf { it.isNotEmpty() } ?: card.imageUri
+        val image = imageUri?.let { WebFileRegistry.find(it)?.image }
         if (image != null && image.naturalWidth > 0 && image.naturalHeight > 0) {
             val naturalW = image.naturalWidth.toDouble()
             val naturalH = image.naturalHeight.toDouble()
-            // Cover, exactly like the reference engine: card size already matches the photo
-            // ratio, so this fills the card with no empty borders and no visible crop.
-            val scale = kotlin.math.max(cw / naturalW, ch / naturalH)
-            val sw = cw / scale
-            val sh = ch / scale
-            val sx = (naturalW - sw) / 2.0
-            val sy = (naturalH - sh) / 2.0
-            ctx.drawImage(image, sx, sy, sw, sh, 0.0, 0.0, cw, ch)
+            val crop = PrintGeometry.cover(naturalW.toInt(), naturalH.toInt(), cw.toFloat(), ch.toFloat())
+            ctx.drawImage(
+                image,
+                crop.x * naturalW, crop.y * naturalH, crop.width * naturalW, crop.height * naturalH,
+                0.0, 0.0, cw, ch,
+            )
         } else {
             val fontSize = (ch * 0.16).coerceIn(8.0, 64.0)
             ctx.font = "700 ${fontSize.toInt()}px system-ui, sans-serif"
@@ -382,11 +387,18 @@ private fun renderSheet(
             val textWidth = ctx.measureText(card.name).width
             ctx.fillText(card.name, (cw - textWidth) / 2, ch * 0.56, cw)
         }
+        ctx.restore()
 
         if (settings.frame.card && card.border && settings.frame.thickness > 0f && settings.frame.colorHex != 0L) {
             setStroke(ctx, colorHexCss(settings.frame.colorHex))
-            ctx.lineWidth = max(1.0, settings.frame.thickness.toDouble())
+            ctx.lineWidth = max(1.0, settings.frame.thickness.toDouble() * 2)
             ctx.strokeRect(0.0, 0.0, cw, ch)
+        }
+        if (settings.frame.guides && card.guides) {
+            val bleed = 1.2 * pxPerMm
+            setStroke(ctx, "rgba(179,38,56,.72)")
+            ctx.lineWidth = max(1.0, pxPerMm * 0.35)
+            ctx.strokeRect(-bleed, -bleed, cw + bleed * 2, ch + bleed * 2)
         }
         ctx.restore()
     }
