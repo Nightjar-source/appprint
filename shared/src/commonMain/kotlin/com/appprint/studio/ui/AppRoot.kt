@@ -938,7 +938,12 @@ private fun FloatingRail(
                         .width(indW)
                         .height(indH)
                         .graphicsLayer {
-                            translationY = droplet.value - railScroll.value
+                            // Keep the droplet fully inside the glass rail, including while
+                            // the list scrolls, so it is never clipped at the top edge.
+                            translationY = (droplet.value - railScroll.value).coerceIn(
+                                0f,
+                                (size.height - indH.toPx()).coerceAtLeast(0f),
+                            )
                             val speed = kotlin.math.abs(droplet.velocity)
                             val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
                             scaleY = 1f + stretch

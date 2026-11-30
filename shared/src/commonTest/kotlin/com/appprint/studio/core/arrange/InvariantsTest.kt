@@ -69,6 +69,20 @@ class InvariantsTest {
     }
 
     @Test
+    fun manually_dragged_overlaps_are_still_resolved() {
+        val cards = listOf(
+            card(1, 90f, 60f).copy(xMm = 10f, yMm = 10f, manualPlacement = true),
+            card(2, 90f, 60f).copy(xMm = 25f, yMm = 25f, manualPlacement = true),
+            card(3, 90f, 60f).copy(xMm = 40f, yMm = 40f, manualPlacement = true),
+        )
+        val result = SheetArranger.arrange(cards, SheetSettings(), "smart", preserveManual = true)
+        for (i in result.cards.indices) for (j in i + 1 until result.cards.size) {
+            val a = result.cards[i]; val b = result.cards[j]
+            if (a.page == b.page) assertTrue(!overlaps(a, b), "manual overlap remained: $a / $b")
+        }
+    }
+
+    @Test
     fun arrange_is_deterministic() {
         val cards = listOf(card(1, 90f, 60f), card(2, 88f, 125f), card(3, 100f, 70f))
         val a = SheetArranger.arrange(cards, SheetSettings(), "smart", false)

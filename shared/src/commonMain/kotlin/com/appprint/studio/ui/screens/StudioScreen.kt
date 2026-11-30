@@ -326,9 +326,9 @@ private fun SectionHost(
         transitionSpec = {
             // Only a short water fade+drift: the panel geometry itself never changes size, so
             // no square corner or shadow can flash between the outgoing and incoming sections.
-            (fadeIn(Motion.fast()) + slideInVertically(animationSpec = Motion.waterOffset()) { it / 40 } +
-                scaleIn(initialScale = 0.98f, animationSpec = Motion.water())) togetherWith
-                (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.waterOffset()) { -it / 40 } +
+            (fadeIn(Motion.fast()) + slideInVertically(animationSpec = Motion.fastOffset()) { it / 60 } +
+                scaleIn(initialScale = 0.98f, animationSpec = Motion.fast())) togetherWith
+                (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.fastOffset()) { -it / 60 } +
                     scaleOut(targetScale = 0.98f, animationSpec = Motion.fast()))
         },
         modifier = Modifier.fillMaxSize().clip(com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge),

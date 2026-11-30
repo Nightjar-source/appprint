@@ -52,4 +52,8 @@ object Motion {
     /** Same water spring for offset-based transitions (panels sliding from a screen edge). */
     fun waterOffset(): FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> =
         spring(dampingRatio = 0.84f, stiffness = 760f)
+
+    /** Quicker offset spring for tab switches inside the settings window. */
+    fun fastOffset(): FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> =
+        spring(dampingRatio = 0.78f, stiffness = 900f)
 }

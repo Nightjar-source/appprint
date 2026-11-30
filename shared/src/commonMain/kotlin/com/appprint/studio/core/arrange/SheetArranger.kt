@@ -267,13 +267,61 @@ object SheetArranger {
             }
         }
 
-        if (settings.mode == ArrangeMode.GRID) {
-            return arrangeGrid(ordered, margin, printableW, printableH, minGap, paperW, paperH)
+        val result = when {
+            settings.mode == ArrangeMode.GRID ->
+                arrangeGrid(ordered, margin, printableW, printableH, minGap, paperW, paperH)
+            strategy == "size" ->
+                arrangeShelf(ordered, margin, printableW, printableH, minGap, paperW, paperH)
+            else ->
+                arrangePockets(ordered, margin, printableW, printableH, minGap, paperW, paperH, preserveManual)
         }
-        if (strategy == "size") {
-            return arrangeShelf(ordered, margin, printableW, printableH, minGap, paperW, paperH)
+        // Final safety net: even a manually dragged card or an odd custom size must never
+        // overlap another one. This is the invariant the UI relies on.
+        return result.copy(cards = enforceNoOverlap(result.cards, margin, minGap, paperW, paperH))
+    }
+
+    /** Moves any still-overlapping card into a free slot (or the next page) until none overlap. */
+    private fun enforceNoOverlap(
+        input: List<CardItem>,
+        margin: Float,
+        minGap: Float,
+        paperW: Float,
+        paperH: Float,
+    ): List<CardItem> {
+        val cards = input.toMutableList()
+        fun rect(c: CardItem) = FreeRect(c.xMm, c.yMm, c.widthMm, c.heightMm)
+        for (pass in 0..5) {
+            var moved = false
+            for (i in cards.indices) {
+                val c = cards[i]
+                val others = cards.filterIndexed { j, other -> j != i && other.page == c.page }
+                if (others.none { isBoxColliding(rect(c), rect(it), minGap - 0.05f) }) continue
+
+                val xs = mutableSetOf(margin)
+                val ys = mutableSetOf(margin)
+                for (o in others) {
+                    xs.add((o.xMm + o.widthMm + minGap).round(1))
+                    ys.add((o.yMm + o.heightMm + minGap).round(1))
+                }
+                var slot: FreeRect? = null
+                for (y in ys.sorted()) for (x in xs.sorted()) {
+                    val candidate = FreeRect(x, y, c.widthMm, c.heightMm)
+                    if (x + c.widthMm > paperW - margin + 0.05f || y + c.heightMm > paperH - margin + 0.05f) continue
+                    if (others.any { isBoxColliding(candidate, rect(it), minGap - 0.05f) }) continue
+                    slot = candidate
+                    break
+                }
+                if (slot != null) {
+                    cards[i] = c.copy(xMm = slot.x, yMm = slot.y, manualPlacement = false)
+                    moved = true
+                } else {
+                    cards[i] = c.copy(xMm = margin, yMm = margin, page = c.page + 1, manualPlacement = false)
+                    moved = true
+                }
+            }
+            if (!moved) break
         }
-        return arrangePockets(ordered, margin, printableW, printableH, minGap, paperW, paperH, preserveManual)
+        return cards
     }
 
     private fun arrangeGrid(
