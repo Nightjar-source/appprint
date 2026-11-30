@@ -68,6 +68,46 @@ fun Modifier.overlayVerticalScrollbar(
     }
 }
 
+/**
+ * Scroll-aware ghost fog: the top and bottom veils appear and melt away with the water
+ * spring as the user reaches the ends of the list, instead of being permanently painted.
+ */
+@Composable
+fun Modifier.fogEdges(
+    state: ScrollState,
+    color: Color,
+    height: Dp = 18.dp,
+    edge: Color = Color.Black.copy(alpha = 0.10f),
+): Modifier {
+    val topAlpha = remember { Animatable(0f) }
+    val bottomAlpha = remember { Animatable(0f) }
+    LaunchedEffect(state.value, state.maxValue) {
+        topAlpha.animateTo(if (state.value > 1f) 1f else 0f, Motion.water())
+        bottomAlpha.animateTo(if (state.value < state.maxValue - 1f) 1f else 0f, Motion.water())
+    }
+    return drawWithContent {
+        drawContent()
+        val h = height.toPx().coerceAtMost(size.height / 2f)
+        if (h <= 0f) return@drawWithContent
+        if (topAlpha.value > 0.01f) {
+            drawRect(
+                brush = Brush.verticalGradient(listOf(color, Color.Transparent)),
+                topLeft = Offset.Zero,
+                size = Size(size.width, h),
+                alpha = topAlpha.value,
+            )
+        }
+        if (bottomAlpha.value > 0.01f) {
+            drawRect(
+                brush = Brush.verticalGradient(listOf(Color.Transparent, color)),
+                topLeft = Offset(0f, size.height - h),
+                size = Size(size.width, h),
+                alpha = bottomAlpha.value,
+            )
+        }
+    }
+}
+
 /** Soft fog at the top/bottom of scroll areas — content fades instead of being cut. */
 fun Modifier.fogEdges(
     color: Color,

@@ -1,7 +1,16 @@
 package com.appprint.studio.ui.theme
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -34,6 +43,33 @@ object StudioShapes {
 
     /** Optical roundness: outer radius minus inner padding (official M3 formula). */
     fun innerOf(outer: Dp, padding: Dp): Shape = RoundedCornerShape((outer - padding).coerceAtLeast(0.dp))
+}
+
+/**
+ * M3 Expressive button morph: a full capsule settles into a rounded square while pressed,
+ * using the same water spring as the rest of the UI. Attach it alongside the button's own
+ * interaction source so the shape reflects the real press state.
+ */
+@Composable
+fun Modifier.pressMorph(interaction: InteractionSource): Modifier {
+    val pressed by interaction.collectIsPressedAsState()
+    val radius by animateDpAsState(
+        targetValue = if (pressed) 12.dp else 100.dp,
+        animationSpec = Motion.defaultDp(),
+        label = "pressMorph",
+    )
+    // Cheesy, juicy squish: low damping gives the M3 Expressive overshoot/settle feel.
+    val squish by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 620f),
+        label = "pressSquish",
+    )
+    return this
+        .graphicsLayer {
+            scaleX = squish
+            scaleY = 1f + (1f - squish) * 0.6f
+        }
+        .clip(RoundedCornerShape(radius))
 }
 
 /**

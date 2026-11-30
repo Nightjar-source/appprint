@@ -99,28 +99,9 @@ class TabatiViewModel : ViewModel() {
             val snap = Json.decodeFromString<UiSnapshot>(json)
             if (snap.version != 1) return
             idCounter = snap.nextId.coerceAtLeast(100L)
-            // Sessions saved with the earlier DPI-based sizing can hold oversized cards that
-            // print as giants and overlap. Bring them back to the reference anchors (90/120 mm)
-            // and repack once, so old projects print like new ones.
-            var migrated = false
-            val restoredCards = snap.cards.map { c ->
-                val w = c.baseWidthMm
-                val h = c.baseHeightMm
-                if (w > 120f || h > 125f) {
-                    migrated = true
-                    val ratio = w / h.coerceAtLeast(0.01f)
-                    if (ratio >= 1f) {
-                        val nh = (90f / ratio).coerceAtLeast(30f)
-                        c.copy(baseWidthMm = 90f, baseHeightMm = nh, widthMm = 90f, heightMm = nh, autoShrunk = false)
-                    } else {
-                        val nw = (120f * ratio).coerceAtLeast(30f)
-                        c.copy(baseWidthMm = nw, baseHeightMm = 120f, widthMm = nw, heightMm = 120f, autoShrunk = false)
-                    }
-                } else c
-            }
-            val cards = if (migrated) {
-                SheetArranger.arrange(restoredCards, snap.settings, "smart", preserveManual = false).cards
-            } else restoredCards
+            // Sessions saved with the earlier DPI-based sizing can hold oversized cards.
+            // Repair them per saved sheet so reload never drops pages or groups everything on 0.
+            val cards = SheetArranger.migrateOversized(snap.cards, snap.settings)
             _state.value = TabatiUiState(
                 theme = snap.theme,
                 section = runCatching { StudioSection.valueOf(snap.section) }.getOrDefault(StudioSection.SHEET),

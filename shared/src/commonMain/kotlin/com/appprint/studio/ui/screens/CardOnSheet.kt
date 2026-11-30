@@ -460,10 +460,16 @@ private fun ResizeHandle(
                         val scale = dpPerMm * density.density
                         grownW += dx / scale
                         grownH += dy / scale
+                        // Uniform scale from the dominant axis: the photo's aspect ratio never
+                        // changes, so the whole image stays visible with no crop or borders.
+                        val dw = grownW / startW.coerceAtLeast(1f)
+                        val dh = grownH / startH.coerceAtLeast(1f)
+                        val factor = (1f + if (kotlin.math.abs(dw) >= kotlin.math.abs(dh)) dw else dh)
+                            .coerceIn(0.2f, 5f)
                         viewModel.resizeCard(
                             c.id,
-                            startW + grownW,
-                            startH + grownH,
+                            startW * factor,
+                            startH * factor,
                         )
                     },
                 )

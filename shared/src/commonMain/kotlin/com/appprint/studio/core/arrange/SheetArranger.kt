@@ -34,6 +34,68 @@ object SheetArranger {
     fun totalRotation(card: CardItem): Float =
         (((card.rotation + card.freeRotation) % 360f) + 360f) % 360f
 
+    /**
+     * Single source of truth for "never crop a photo while resizing": adjust the other side
+     * from the card's current aspect ratio. Whichever axis the user dragged more dominates.
+     */
+    fun aspectResize(currentW: Float, currentH: Float, requestedW: Float, requestedH: Float): Pair<Float, Float> {
+        val w = currentW.coerceAtLeast(0.01f)
+        val h = currentH.coerceAtLeast(0.01f)
+        val ratio = w / h
+        val dw = kotlin.math.abs(requestedW - w) / w
+        val dh = kotlin.math.abs(requestedH - h) / h
+        var nw: Float
+        var nh: Float
+        if (dw >= dh) {
+            nw = requestedW.coerceAtLeast(1f)
+            nh = nw / ratio
+        } else {
+            nh = requestedH.coerceAtLeast(1f)
+            nw = nh * ratio
+        }
+        // Clamp BOTH sides by the same factor so the ratio is exactly preserved at every limit.
+        if (nw < 20f || nh < 20f) {
+            val s = 20f / minOf(nw, nh)
+            nw *= s; nh *= s
+        }
+        if (nw > 500f || nh > 500f) {
+            val s = 500f / maxOf(nw, nh)
+            nw *= s; nh *= s
+        }
+        return nw to nh
+    }
+
+    /**
+     * Repairs sessions saved with the old DPI-based sizing: oversized cards return to the
+     * reference anchors (90 mm landscape / 120 mm portrait) and are repacked **within their
+     * own saved sheet**, so no page is dropped and photos never collapse onto page 0.
+     */
+    fun migrateOversized(cards: List<CardItem>, settings: SheetSettings): List<CardItem> {
+        val repaired = cards.map { c ->
+            val w = c.baseWidthMm
+            val h = c.baseHeightMm
+            if (w <= 120f && h <= 125f) c
+            else {
+                val ratio = w / h.coerceAtLeast(0.01f)
+                if (ratio >= 1f) {
+                    val nh = (90f / ratio).coerceAtLeast(30f)
+                    c.copy(baseWidthMm = 90f, baseHeightMm = nh, widthMm = 90f, heightMm = nh, autoShrunk = false)
+                } else {
+                    val nw = (120f * ratio).coerceAtLeast(30f)
+                    c.copy(baseWidthMm = nw, baseHeightMm = 120f, widthMm = nw, heightMm = 120f, autoShrunk = false)
+                }
+            }
+        }
+        if (repaired == cards) return cards
+        val out = ArrayList<CardItem>(repaired.size)
+        for (page in repaired.map { it.page }.distinct().sorted()) {
+            val pageCards = repaired.filter { it.page == page }
+            arrange(pageCards.map { it.copy(page = 0) }, settings, "smart", preserveManual = false)
+                .cards.forEach { out.add(it.copy(page = page)) }
+        }
+        return out
+    }
+
     /** Rounded size bucket, e.g. "86 × 54", "100 × 70" — used for smart grouping/clustering. */
     fun sizeKey(card: CardItem): String {
         val rot = totalRotation(card)
@@ -101,11 +163,12 @@ object SheetArranger {
             kotlin.math.abs(ratio - 1.42857f) < 0.12f ->
                 Detection("residence", "بطاقة السكن", 100f, 70f, "تم التعرف: بطاقة سكن • $orient")
             ratio >= 1f -> {
-                val h = (90f / ratio).round(1).coerceAtLeast(30f)
+                // Never clamp a single side independently — that would crop the photo.
+                val h = (90f / ratio).round(1).coerceAtLeast(1f)
                 Detection("custom", "قياس مخصص", 90f, h, "تم التعرف: مخصص • $orient • نسبة ${ratio.round(2)}")
             }
             else -> {
-                val w = (120f * ratio).round(1).coerceAtLeast(30f)
+                val w = (120f * ratio).round(1).coerceAtLeast(1f)
                 Detection("custom", "قياس مخصص", w, 120f, "تم التعرف: مخصص • $orient • نسبة ${ratio.round(2)}")
             }
         }

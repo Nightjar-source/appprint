@@ -225,7 +225,9 @@ private fun PanelScaffold(
                 .clip(inner)
                 .verticalScroll(panelScroll)
                 .overlayVerticalScrollbar(panelScroll)
-                .fogEdges(scheme.surfaceContainerLow.copy(alpha = 0.10f))
+                .fogEdges(state = panelScroll, color = scheme.surfaceContainerLow.copy(alpha = 0.14f))
+                // Ghosted inner edge: a light hairline that fades with the scroll fog.
+                .ghostRim(34.dp)
                 .padding(horizontal = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -683,9 +685,10 @@ fun CardsPanel(
                             customW = v
                             v.toIntOrNull()?.takeIf { it in 20..500 }?.let { mm ->
                                 selected?.let { c ->
-                                    // Keep the photo's exact aspect — never add borders or crop.
-                                    val nh = (mm.toFloat() * c.heightMm / c.widthMm).coerceIn(20f, 500f)
-                                    viewModel.resizeCard(c.id, mm.toFloat(), nh, repack = true)
+                                    val (nw, nh) = SheetArranger.aspectResize(
+                                        c.widthMm, c.heightMm, mm.toFloat(), c.heightMm,
+                                    )
+                                    viewModel.resizeCard(c.id, nw.coerceAtMost(500f), nh.coerceAtMost(500f), repack = true)
                                 }
                             }
                         }
@@ -701,8 +704,10 @@ fun CardsPanel(
                             customH = v
                             v.toIntOrNull()?.takeIf { it in 20..500 }?.let { mm ->
                                 selected?.let { c ->
-                                    val nw = (mm.toFloat() * c.widthMm / c.heightMm).coerceIn(20f, 500f)
-                                    viewModel.resizeCard(c.id, nw, mm.toFloat(), repack = true)
+                                    val (nw, nh) = SheetArranger.aspectResize(
+                                        c.widthMm, c.heightMm, c.widthMm, mm.toFloat(),
+                                    )
+                                    viewModel.resizeCard(c.id, nw.coerceAtMost(500f), nh.coerceAtMost(500f), repack = true)
                                 }
                             }
                         }

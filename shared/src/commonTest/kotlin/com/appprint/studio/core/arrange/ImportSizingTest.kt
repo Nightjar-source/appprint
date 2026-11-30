@@ -1,5 +1,7 @@
 package com.appprint.studio.core.arrange
 
+import com.appprint.studio.core.model.CardItem
+import com.appprint.studio.core.model.SheetSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -48,6 +50,19 @@ class ImportSizingTest {
         val d = SheetArranger.detectFromRatio(3000f, 4000f)
         assertEquals("passport", d.typeKey)
         assertTrue(d.heightMm <= 125f)
+    }
+
+    @Test
+    fun migration_preserves_saved_pages_and_fixes_giant_sizes() {
+        fun giant(id: Long, page: Int) = CardItem(
+            id = id, typeKey = "custom", name = "old-$id",
+            baseWidthMm = 190f, baseHeightMm = 142f, widthMm = 190f, heightMm = 142f,
+            xMm = 10f, yMm = 10f, page = page,
+        )
+        val cards = listOf(giant(1, 0), giant(2, 1), giant(3, 2))
+        val migrated = SheetArranger.migrateOversized(cards, SheetSettings())
+        assertEquals(listOf(0, 1, 2), migrated.map { it.page }.sorted())
+        assertTrue(migrated.all { it.baseWidthMm <= 120f && it.baseHeightMm <= 125f })
     }
 
     @Test

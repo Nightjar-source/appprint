@@ -112,6 +112,7 @@ import com.appprint.studio.ui.screens.StudioScreen
 import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
+import com.appprint.studio.ui.theme.pressMorph
 import com.appprint.studio.ui.theme.TabatiTheme
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -660,6 +661,7 @@ private fun CircleActionButton(
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                 StudioShapes.full,
             )
+            .pressMorph(interaction)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics { role = Role.Button; this.contentDescription = contentDescription },
@@ -752,6 +754,7 @@ private fun FloatingNavPill(
                 .shadow(12.dp, StudioShapes.full, clip = false)
                 .clip(StudioShapes.full)
                 .background(scheme.primary)
+                .pressMorph(addInteraction)
                 .pressScale(addInteraction)
                 .clickable(interactionSource = addInteraction, indication = null, onClick = onAdd)
                 .semantics { role = Role.Button; contentDescription = Str.add_images },
