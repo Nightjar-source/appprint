@@ -5,6 +5,7 @@ package com.appprint.studio.ui.screens
 import com.appprint.studio.core.text.fmt
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -122,6 +123,7 @@ import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.strings.Str
+import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostRim
 
@@ -146,6 +148,9 @@ private fun PanelScaffold(
     // Compact phones: offset the SCROLLING content above the floating nav pill instead of
     // reserving a fixed dark block. Background remains continuous.
     val bottomScrollInset = 16.dp
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+    val maxPanelH = with(density) { windowInfo.containerSize.height.toDp() } - panelTopInset - 24.dp
     // M3 Expressive XXL outer corner with optical inner roundness (48 − 14 = 34 dp).
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
@@ -155,8 +160,10 @@ private fun PanelScaffold(
     val haze = LocalLiquidGlass.current
     Column(
         modifier = Modifier
-            .fillMaxHeight()
+            // Wrap the content: the frame grows and shrinks with the section, smoothly.
+            .heightIn(max = maxPanelH.coerceAtLeast(120.dp))
             .fillMaxWidth()
+            .animateContentSize(animationSpec = Motion.waterSize())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = panelTopInset)
             .shadow(16.dp, outer, clip = true)
@@ -235,7 +242,8 @@ private fun PanelScaffold(
         val panelScroll = rememberScrollState()
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .heightIn(max = (maxPanelH - 96.dp).coerceAtLeast(120.dp))
+                .fillMaxWidth()
                 .clip(inner)
                 .verticalScroll(panelScroll)
                 // Scrollbar and fog span the full window width (edge to edge); the content

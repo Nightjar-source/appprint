@@ -6,6 +6,7 @@ import com.appprint.studio.core.text.fmt
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -174,9 +174,8 @@ fun StudioScreen(
                 slideOutHorizontally(animationSpec = Motion.waterOffset(), targetOffsetX = { if (rtl) -(it + 24) else it + 24 }) +
                 scaleOut(targetScale = 0.95f, animationSpec = Motion.water()),
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                // Floating window: visible canvas on every side, never a block fused to the edge.
+                .align(Alignment.TopEnd)
+                // Floating window sized by its own content, never a full-height slab.
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -187,7 +186,7 @@ fun StudioScreen(
             Box(
                 modifier = Modifier
                     .width(floatingPanelWidth)
-                    .fillMaxHeight(),
+                    .animateContentSize(animationSpec = Motion.waterSize()),
             ) {
                 SectionHost(
                     state = state,
@@ -338,7 +337,7 @@ private fun SectionHost(
                 (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.fastOffset()) { -it / 60 } +
                     scaleOut(targetScale = 0.98f, animationSpec = Motion.fast()))
         },
-        modifier = Modifier.fillMaxSize().clip(com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge),
+        modifier = Modifier.fillMaxWidth().clip(com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge),
         contentAlignment = Alignment.TopStart,
         label = "settingsSection",
     ) { section ->
@@ -387,7 +386,7 @@ private fun SurfaceDrawer(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .fillMaxHeight(0.56f)
+            .animateContentSize(animationSpec = Motion.waterSize())
             .padding(
                 start = Chrome.EdgeInset,
                 end = Chrome.EdgeInset,
