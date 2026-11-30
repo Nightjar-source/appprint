@@ -895,11 +895,12 @@ private fun FloatingRail(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     val safeMaxH = with(density) { windowInfo.containerSize.height.toDp() } - Chrome.topReserve() - 16.dp
+    val railW = Chrome.adaptiveRailWidth()
 
     val bounds = remember { mutableStateMapOf<Int, Rect>() }
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
     val cell = bounds[selectedIndex]
-    val targetY = cell?.top ?: 0f
+    val targetY = (cell?.top ?: 0f) + with(density) { 8.dp.toPx() }
     val droplet = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
     LaunchedEffect(targetY, bounds.size) {
@@ -911,15 +912,15 @@ private fun FloatingRail(
             droplet.animateTo(targetY, Motion.navIndicator())
         }
     }
-    val indW = 48.dp
-    val indH = 30.dp
+    val indW = 56.dp
+    val indH = 32.dp
     // Content coordinates come from the scrolled Column, so the droplet subtracts the scroll
     // offset in the draw phase — it stays glued to its icon instead of drifting when the rail scrolls.
     val railScroll = rememberScrollState()
 
     Box(
         modifier = modifier
-            .widthIn(min = Chrome.railWidth(), max = Chrome.railWidth())
+            .widthIn(min = railW, max = railW)
             .heightInRail(safeMaxH.coerceAtLeast(240.dp)),
     ) {
         Box(
@@ -1007,15 +1008,15 @@ private fun RailItem(
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onSelect)
             .semantics { role = Role.Tab }
-            .padding(vertical = 1.dp)
-            .widthIn(min = 56.dp),
+            .height(72.dp)
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(1.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             modifier = Modifier
-                .width(48.dp)
-                .height(28.dp),
+                .fillMaxWidth()
+                .height(32.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -1023,7 +1024,7 @@ private fun RailItem(
                 contentDescription = destination.label,
                 tint = contentColor,
                 modifier = Modifier
-                    .size(19.dp)
+                    .size(24.dp)
                     .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
             )
             if (badge != null) {
@@ -1048,11 +1049,11 @@ private fun RailItem(
         }
         Text(
             text = destination.label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold),
             color = contentColor,
             textAlign = TextAlign.Center,
             maxLines = 2,
-            modifier = Modifier.width(68.dp),
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

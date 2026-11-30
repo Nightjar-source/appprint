@@ -225,16 +225,20 @@ private fun PanelScaffold(
                 .fillMaxSize()
                 .clip(inner)
                 .verticalScroll(panelScroll)
+                // Scrollbar and fog span the full window width (edge to edge); the content
+                // itself keeps its 14dp inset via the inner column below.
                 .overlayVerticalScrollbar(panelScroll)
                 .fogEdges(state = panelScroll, color = scheme.surfaceContainerLow.copy(alpha = 0.14f))
-                // Ghosted inner edge: a light hairline that fades with the scroll fog.
-                .ghostRim(34.dp)
-                .padding(horizontal = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .ghostRim(34.dp),
         ) {
-            Spacer(Modifier.height(10.dp))
-            content()
-            Spacer(Modifier.height(bottomScrollInset))
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Spacer(Modifier.height(10.dp))
+                content()
+                Spacer(Modifier.height(bottomScrollInset))
+            }
         }
     }
 }

@@ -175,7 +175,14 @@ fun StudioScreen(
                 scaleOut(targetScale = 0.95f, animationSpec = Motion.water()),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                // Floating window: visible canvas on every side, never a block fused to the edge.
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = Chrome.topReserve() + 16.dp,
+                    bottom = 16.dp,
+                ),
         ) {
             Box(
                 modifier = Modifier
@@ -414,7 +421,7 @@ private fun SheetPageBar(
         // Start inset clears the floating side rail on large screens, but it is pure
         // transparent scroll space — no color block. Content still scrolls edge-to-edge.
         contentPadding = PaddingValues(
-            start = if (Chrome.railVisible()) Chrome.railWidth() + Chrome.EdgeInset * 2 + 12.dp else 12.dp,
+            start = if (Chrome.railVisible()) Chrome.adaptiveRailWidth() + Chrome.EdgeInset * 2 + 12.dp else 12.dp,
             end = 12.dp,
         ),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
