@@ -174,12 +174,12 @@ fun StudioScreen(
                 slideOutHorizontally(animationSpec = Motion.waterOffset(), targetOffsetX = { if (rtl) -(it + 24) else it + 24 }) +
                 scaleOut(targetScale = 0.95f, animationSpec = Motion.water()),
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                // Floating window sized by its own content, never a full-height slab.
+                // Docked at the bottom edge of large screens like an M3 Expressive
+                // floating panel, sized by its content instead of filling the height.
+                .align(Alignment.BottomEnd)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
-                    top = Chrome.topReserve() + 16.dp,
                     bottom = 16.dp,
                 ),
         ) {

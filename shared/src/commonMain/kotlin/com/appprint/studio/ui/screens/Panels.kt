@@ -316,7 +316,10 @@ private fun SectionBox(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainer)
+            // Very subtle tonal veil — the section is a grouping, not a colour block
+            // floating above the panel surface.
+            .background(scheme.surfaceContainerLow.copy(alpha = 0.32f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
