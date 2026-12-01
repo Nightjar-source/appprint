@@ -900,7 +900,7 @@ private fun FloatingRail(
     val bounds = remember { mutableStateMapOf<Int, Rect>() }
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
     val cell = bounds[selectedIndex]
-    val targetY = (cell?.top ?: 0f) + with(density) { 8.dp.toPx() }
+    val targetY = (cell?.top ?: 0f) + with(density) { 16.dp.toPx() }
     val droplet = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
     LaunchedEffect(targetY, bounds.size) {
@@ -912,8 +912,8 @@ private fun FloatingRail(
             droplet.animateTo(targetY, Motion.navIndicator())
         }
     }
-    val indW = 48.dp
-    val indH = 28.dp
+    val indW = 56.dp
+    val indH = 32.dp
     // Content coordinates come from the scrolled Column, so the droplet subtracts the scroll
     // offset in the draw phase — it stays glued to its icon instead of drifting when the rail scrolls.
     val railScroll = rememberScrollState()
@@ -921,11 +921,12 @@ private fun FloatingRail(
     Box(
         modifier = modifier
             .widthIn(min = railW, max = railW)
-            .heightInRail(safeMaxH.coerceAtLeast(240.dp)),
+            // Full-height professional M3 navigation rail: never a short floating stub.
+            .height(safeMaxH.coerceAtLeast(240.dp)),
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .liquidGlass(
                     com.appprint.studio.ui.theme.StudioShapes.extraLargeIncreased,
                     elevation = 18.dp,
@@ -939,12 +940,8 @@ private fun FloatingRail(
                         .width(indW)
                         .height(indH)
                         .graphicsLayer {
-                            // Keep the droplet fully inside the glass rail, including while
-                            // the list scrolls, so it is never clipped at the top edge.
-                            translationY = (droplet.value - railScroll.value).coerceIn(
-                                0f,
-                                (size.height - indH.toPx()).coerceAtLeast(0f),
-                            )
+                            // Glued to the selected cell; subtract scroll offset in draw phase.
+                            translationY = droplet.value - railScroll.value
                             val speed = kotlin.math.abs(droplet.velocity)
                             val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
                             scaleY = 1f + stretch
@@ -956,7 +953,7 @@ private fun FloatingRail(
                         .align(Alignment.TopCenter),
                 )
                 Column(
-                    modifier = Modifier.verticalScroll(railScroll),
+                    modifier = Modifier.fillMaxHeight().verticalScroll(railScroll),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -974,9 +971,6 @@ private fun FloatingRail(
         }
     }
 }
-
-private fun Modifier.heightInRail(max: androidx.compose.ui.unit.Dp): Modifier =
-    this.heightIn(max = max)
 
 @Composable
 private fun cutoutStartPadding(): androidx.compose.ui.unit.Dp =

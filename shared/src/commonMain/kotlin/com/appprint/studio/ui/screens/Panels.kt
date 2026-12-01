@@ -172,15 +172,15 @@ private fun PanelScaffold(
                 if (haze != null) {
                     Modifier.hazeBlur(HazeInput.Backdrop(haze), HazeMaterials.thin(schemeColor))
                 } else {
-                    Modifier.background(schemeColor.copy(alpha = 0.86f), outer)
+                    Modifier.background(schemeColor.copy(alpha = 0.80f), outer)
                 },
             )
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        schemeColor.copy(alpha = 0.62f),
-                        scheme.surfaceContainer.copy(alpha = 0.58f),
-                        schemeColor.copy(alpha = 0.62f),
+                        schemeColor.copy(alpha = 0.80f),
+                        schemeColor.copy(alpha = 0.80f),
+                        schemeColor.copy(alpha = 0.80f),
                     ),
                 ),
                 outer,
@@ -205,8 +205,8 @@ private fun PanelScaffold(
                 androidx.compose.material3.FilledTonalButton(
                     onClick = viewModel::arrangeSmart,
                     colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                        containerColor = scheme.secondaryContainer,
-                        contentColor = scheme.onSecondaryContainer,
+                        containerColor = scheme.surfaceContainerLow.copy(alpha = 0f),
+                        contentColor = scheme.primary,
                     ),
                     shape = StudioShapes.full,
                     modifier = Modifier.height(40.dp),
@@ -222,8 +222,8 @@ private fun PanelScaffold(
             androidx.compose.material3.Button(
                 onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.SHEET) },
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = scheme.primary,
-                    contentColor = scheme.onPrimary,
+                    containerColor = scheme.surfaceContainerLow.copy(alpha = 0f),
+                    contentColor = scheme.primary,
                 ),
                 shape = StudioShapes.full,
                 modifier = Modifier.height(40.dp),
