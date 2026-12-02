@@ -41,6 +41,22 @@ object StudioShapes {
     /** M3 Expressive «Full» — a capsule regardless of the container's size. */
     val full: Shape = RoundedCornerShape(percent = 50)
 
+    // ---- M3 Expressive component shape roles (semantic, not one-off radii) ----
+    /** Buttons, chips, toolbars and the nav indicator read as capsules. */
+    val button: Shape = full
+    val chip: Shape = full
+    val toolbar: Shape = full
+    val navigationIndicator: Shape = full
+    /** FABs / prominent contained actions use the increased-large shape. */
+    val fab: Shape = largeIncreased
+    /** Contained content units use XL; dialogs/sheets one step stronger. */
+    val card: Shape = extraLarge
+    val dialog: Shape = extraLargeIncreased
+    /** Menus, snackbars and list items stay calmer than primary actions. */
+    val menu: Shape = medium
+    val snackbar: Shape = medium
+    val listItem: Shape = large
+
     /** Optical roundness: outer radius minus inner padding (official M3 formula). */
     fun innerOf(outer: Dp, padding: Dp): Shape = RoundedCornerShape((outer - padding).coerceAtLeast(0.dp))
 }
@@ -53,8 +69,10 @@ object StudioShapes {
 @Composable
 fun Modifier.pressMorph(interaction: InteractionSource): Modifier {
     val pressed by interaction.collectIsPressedAsState()
+    // M3 Expressive: a full capsule morphs toward the rounded-square FAB/card role while
+    // pressed, then springs back. Tokens stay semantic (fab=20dp, full=capsule).
     val radius by animateDpAsState(
-        targetValue = if (pressed) 12.dp else 100.dp,
+        targetValue = if (pressed) 20.dp else 100.dp,
         animationSpec = Motion.defaultDp(),
         label = "pressMorph",
     )

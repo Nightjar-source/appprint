@@ -893,7 +893,10 @@ private fun FloatingRail(
     val scheme = MaterialTheme.colorScheme
     val density = androidx.compose.ui.platform.LocalDensity.current
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
-    val safeMaxH = with(density) { windowInfo.containerSize.height.toDp() } - Chrome.topReserve() - 16.dp
+    val screenH = with(density) { windowInfo.containerSize.height.toDp() }
+    // M3 adaptive rail: content-sized on normal windows, but never taller than
+    // 75% of the available screen on very tall displays — no empty rail column.
+    val maxRailH = (screenH * 0.75f).coerceAtLeast(240.dp)
     val railW = Chrome.adaptiveRailWidth()
 
     val bounds = remember { mutableStateMapOf<Int, Rect>() }
@@ -920,12 +923,11 @@ private fun FloatingRail(
     Box(
         modifier = modifier
             .widthIn(min = railW, max = railW)
-            // Full-height professional M3 navigation rail: never a short floating stub.
-            .height(safeMaxH.coerceAtLeast(240.dp)),
+            .heightIn(max = maxRailH), // wrap content; cap only on tall screens
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .liquidGlass(
                     com.appprint.studio.ui.theme.StudioShapes.extraLargeIncreased,
                     elevation = 18.dp,
@@ -952,7 +954,7 @@ private fun FloatingRail(
                         .align(Alignment.TopCenter),
                 )
                 Column(
-                    modifier = Modifier.fillMaxHeight().verticalScroll(railScroll),
+                    modifier = Modifier.verticalScroll(railScroll),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
