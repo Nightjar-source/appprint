@@ -163,11 +163,11 @@ private fun tabatiTypography(): Typography {
  * none 0 · XS 4 · S 8 · M 12 · L 16 · L-inc 20 · XL 28 · XL-inc 32 · XXL 48 · Full.
  */
 private val TabatiShapes = Shapes(
-    extraSmall = StudioShapes.extraSmall,
-    small = StudioShapes.small,
-    medium = StudioShapes.medium,
-    large = StudioShapes.large,
-    extraLarge = StudioShapes.extraLarge,
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
 )
 
 fun colorSchemeFor(theme: AppTheme, systemDark: Boolean, platform: Pair<ColorScheme, ColorScheme>? = null): ColorScheme = when (theme) {
