@@ -771,7 +771,7 @@ private fun FloatingNavPill(
             // One liquid droplet, icon-sized (M3 active indicator) — never a full-cell slab.
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopLeft)
+                    .align(Alignment.TopStart)
                     .width(indW)
                     .height(indH)
                     .graphicsLayer {
