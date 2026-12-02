@@ -92,7 +92,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -115,11 +114,7 @@ import com.appprint.studio.ui.components.PanelChoiceChip
 import com.appprint.studio.ui.components.PanelSectionHeader
 import com.appprint.studio.ui.components.PanelSliderRow
 import com.appprint.studio.ui.components.PanelToggleRow
-import com.appprint.studio.ui.components.LocalLiquidGlass
 import com.appprint.studio.ui.components.fogEdges
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.strings.Str
@@ -154,10 +149,9 @@ private fun PanelScaffold(
     // M3 Expressive XXL outer corner with optical inner roundness (48 − 14 = 34 dp).
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
-    // Frosted tonal surface: a real Material back drop blurred + a translucent tonal layer.
-    // Not a flat opaque colour block, but not transparent glass either.
+    // Clear floating window: only 10% transparency, no opaque color block, no blur.
     val schemeColor = scheme.surfaceContainerLow
-    val haze = LocalLiquidGlass.current
+    val panelOpacity = 0.90f // 1 - 0.10 transparency
     Column(
         modifier = Modifier
             // Wrap the content: the frame grows and shrinks with the section, smoothly.
@@ -168,23 +162,7 @@ private fun PanelScaffold(
             .padding(top = panelTopInset)
             .shadow(16.dp, outer, clip = true)
             .clip(outer)
-            .then(
-                if (haze != null) {
-                    Modifier.hazeBlur(HazeInput.Backdrop(haze), HazeMaterials.thin(schemeColor))
-                } else {
-                    Modifier.background(schemeColor.copy(alpha = 0.80f), outer)
-                },
-            )
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        schemeColor.copy(alpha = 0.80f),
-                        schemeColor.copy(alpha = 0.80f),
-                        schemeColor.copy(alpha = 0.80f),
-                    ),
-                ),
-                outer,
-            )
+            .background(schemeColor.copy(alpha = panelOpacity), outer)
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), outer)
             .ghostRim(48.dp),
     ) {
@@ -316,10 +294,9 @@ private fun SectionBox(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            // Very subtle tonal veil — the section is a grouping, not a colour block
-            // floating above the panel surface.
-            .background(scheme.surfaceContainerLow.copy(alpha = 0.32f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+            // Section grouping without any color block or blur.
+            .background(Color.Transparent)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,

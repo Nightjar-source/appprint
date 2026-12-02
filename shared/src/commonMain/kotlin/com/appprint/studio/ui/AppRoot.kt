@@ -702,7 +702,6 @@ private fun FloatingNavPill(
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val navBottom = WindowInsets.navigationBars
         .union(WindowInsets.displayCutout)
         .asPaddingValues()
@@ -719,7 +718,7 @@ private fun FloatingNavPill(
     val targetX = cell?.center?.x ?: 0f
     val droplet = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(targetX, bounds.size) {
+    LaunchedEffect(selectedIndex, targetX, bounds.size) {
         if (bounds.isEmpty()) return@LaunchedEffect
         if (!placed) {
             droplet.snapTo(targetX)
@@ -734,7 +733,7 @@ private fun FloatingNavPill(
     val indHPx = with(density) { indH.toPx() }
     // Read the droplet in the draw phase (graphicsLayer) — never in composition — so the
     // 120 Hz glide costs one redraw per frame instead of a full recomposition of the bar.
-    val indTopPx = (cell?.top ?: 0f) + with(density) { 12.dp.toPx() }
+    val indTopPx = (cell?.top ?: 0f) + ((cell?.height ?: indHPx) - indHPx) / 2f
 
     Row(
         modifier = modifier.fillMaxWidth().padding(
@@ -772,12 +771,12 @@ private fun FloatingNavPill(
             // One liquid droplet, icon-sized (M3 active indicator) — never a full-cell slab.
             Box(
                 modifier = Modifier
-                    .align(if (rtl) Alignment.TopEnd else Alignment.TopStart)
+                    .align(Alignment.TopLeft)
                     .width(indW)
                     .height(indH)
                     .graphicsLayer {
                         translationX = droplet.value - indWPx / 2f
-                        translationY = indTopPx - indHPx / 2f
+                        translationY = indTopPx
                         val speed = kotlin.math.abs(droplet.velocity)
                         val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
                         scaleX = 1f + stretch
@@ -903,7 +902,7 @@ private fun FloatingRail(
     val targetY = (cell?.top ?: 0f) + with(density) { 16.dp.toPx() }
     val droplet = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(targetY, bounds.size) {
+    LaunchedEffect(selectedIndex, targetY, bounds.size) {
         if (bounds.isEmpty()) return@LaunchedEffect
         if (!placed) {
             droplet.snapTo(targetY)
