@@ -1168,7 +1168,6 @@ private fun TypeGridChip(type: CardType, active: Boolean, onClick: () -> Unit) {
 // ---------------------------------------------------------------- enhance
 
 @Composable
-@Composable
 private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     val scheme = MaterialTheme.colorScheme
     val bitmap = rememberCardBitmap(card.imageUri.orEmpty())
@@ -1277,6 +1276,7 @@ private fun nudge(c: CropRect, idx: Int, d: Float): CropRect = when (idx) {
     else -> c.copy(bottom = (c.bottom + d).coerceIn(c.top + 0.02f, 1f)).normalized()
 }
 
+@Composable
 fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
     val scheme = MaterialTheme.colorScheme
     // The panel must never be a dead end. If the current selection is missing or is a
