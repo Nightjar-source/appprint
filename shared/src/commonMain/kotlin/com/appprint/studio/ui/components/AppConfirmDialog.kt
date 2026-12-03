@@ -1,14 +1,18 @@
 ﻿package com.appprint.studio.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.appprint.studio.ui.strings.Str
+import com.appprint.studio.ui.theme.StudioShapes
 
 /**
  * Unified confirmation dialog — icon in a tonal circle, title, body,
@@ -42,6 +47,7 @@ fun AppConfirmDialog(
     val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = StudioShapes.dialog,
         icon = {
             Box(
                 modifier = Modifier
@@ -59,12 +65,21 @@ fun AppConfirmDialog(
             }
         },
         title = {
-            Text(
-                text = title,
-                fontWeight = FontWeight.ExtraBold,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Filled.Close, contentDescription = Str.close, modifier = Modifier.size(20.dp))
+                }
+            }
         },
         text = {
             Text(
@@ -81,7 +96,7 @@ fun AppConfirmDialog(
                     containerColor = scheme.primaryContainer,
                     contentColor = scheme.onPrimaryContainer,
                 ),
-                shape = RoundedCornerShape(percent = 50),
+                shape = StudioShapes.button,
             ) {
                 Text(primaryLabel, fontWeight = FontWeight.ExtraBold)
             }

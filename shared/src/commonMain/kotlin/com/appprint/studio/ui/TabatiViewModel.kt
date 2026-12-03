@@ -5,11 +5,13 @@ import com.appprint.studio.core.text.fmt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.appprint.studio.core.arrange.SheetArranger
+import com.appprint.studio.core.export.PrintGeometry
 import com.appprint.studio.core.coroutines.AppDispatchers
 import com.appprint.studio.core.model.AppTheme
 import com.appprint.studio.core.model.ArrangeMode
 import com.appprint.studio.core.model.CardItem
 import com.appprint.studio.core.model.CardType
+import com.appprint.studio.core.model.CropRect
 import com.appprint.studio.core.model.EnhanceSettings
 import com.appprint.studio.core.model.FrameStyle
 import com.appprint.studio.core.model.Orientation
@@ -261,6 +263,8 @@ class TabatiViewModel : ViewModel() {
                     widthMm = detection.widthMm,
                     heightMm = detection.heightMm,
                     imageUri = img.privatePath,
+                    imageWidthPx = img.widthPx,
+                    imageHeightPx = img.heightPx,
                     enhance = EnhanceSettings.IDENTITY,
                     detectedLabel = detection.label,
                 )
@@ -529,6 +533,29 @@ class TabatiViewModel : ViewModel() {
         s.copy(cards = if (repack) repack(resized, preserveManual = false) else resized)
     }
 
+    // ------------------------------------------------------------------ manual crop
+    /** Precise manual crop edges in normalized source-image coordinates; applies to preview + print. */
+    fun setManualCrop(id: Long, crop: CropRect?) {
+        pushUndo()
+        _state.update { s ->
+            s.copy(cards = s.cards.map { c -> if (c.id == id) c.copy(crop = crop?.normalized()) else c })
+        }
+    }
+
+    /** Auto-fit: centered crop matching the existing name-card/card ratio. */
+    fun autoFitCropToCard(id: Long) {
+        pushUndo()
+        _state.update { s ->
+            s.copy(cards = s.cards.map { c ->
+                if (c.id != id) c else c.copy(
+                    crop = PrintGeometry.fitToCard(c.imageWidthPx, c.imageHeightPx, c.widthMm, c.heightMm),
+                )
+            })
+        }
+    }
+
+    fun resetManualCrop(id: Long) = setManualCrop(id, null)
+
     /** Long-press action: trim scanner borders on every card that has an image. */
     fun autoCropAll() {
         val targets = _state.value.cards.filter { !it.imageUri.isNullOrEmpty() }
@@ -636,7 +663,7 @@ class TabatiViewModel : ViewModel() {
         _state.update { s ->
             s.copy(
                 cards = s.cards.map {
-                    if (it.id == id) it.copy(imageUri = uri, enhancedImageUri = uri, enhance = EnhanceSettings.IDENTITY) else it
+                    if (it.id == id) it.copy(imageUri = uri, enhancedImageUri = uri, enhance = EnhanceSettings.IDENTITY, crop = null, imageWidthPx = 0, imageHeightPx = 0) else it
                 },
                 longPressSheetCardId = null,
                 toast = TabatiToast(Str.replaced_image),

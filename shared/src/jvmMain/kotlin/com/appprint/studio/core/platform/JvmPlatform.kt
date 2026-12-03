@@ -161,7 +161,7 @@ actual object PlatformActions {
             }.getOrNull()
             if (photo != null && photo.width > 0 && photo.height > 0) {
                 val crop = com.appprint.studio.core.export.PrintGeometry.cover(
-                    photo.width, photo.height, cw.toFloat(), ch.toFloat(),
+                    card, photo.width, photo.height, cw.toFloat(), ch.toFloat(),
                 )
                 art.drawImage(
                     photo,

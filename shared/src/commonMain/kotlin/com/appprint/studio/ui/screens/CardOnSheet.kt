@@ -54,7 +54,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import com.appprint.studio.core.export.PrintGeometry
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.appprint.studio.core.image.EnhanceMath
@@ -218,15 +220,24 @@ internal fun CardOnSheet(
         ) {
             val bitmap = card.imageUri?.let { rememberCardBitmap(it) }
             if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = card.name,
-                    // Cover — with the card sized to the photo's ratio this fills the whole
-                    // card with no empty borders and no visible crop (matches the HTML engine).
-                    contentScale = ContentScale.Crop,
-                    colorFilter = enhanceColorFilterOrNull(card.enhance, state.compareBefore),
-                    modifier = Modifier.fillMaxSize(),
-                )
+                // Source rectangle honours manual crop + cover; no distortion, no empty borders.
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val dstW = size.width.roundToInt().coerceAtLeast(1)
+                    val dstH = size.height.roundToInt().coerceAtLeast(1)
+                    val src = PrintGeometry.cover(card, bitmap.width, bitmap.height, size.width, size.height)
+                    val sx = (src.x * bitmap.width).roundToInt().coerceAtLeast(0)
+                    val sy = (src.y * bitmap.height).roundToInt().coerceAtLeast(0)
+                    val sw = ((src.width * bitmap.width).roundToInt()).coerceIn(1, bitmap.width - sx)
+                    val sh = ((src.height * bitmap.height).roundToInt()).coerceIn(1, bitmap.height - sy)
+                    drawImage(
+                        image = bitmap,
+                        srcOffset = IntOffset(sx, sy),
+                        srcSize = IntSize(sw, sh),
+                        dstOffset = IntOffset.Zero,
+                        dstSize = IntSize(dstW, dstH),
+                        colorFilter = enhanceColorFilterOrNull(card.enhance, state.compareBefore),
+                    )
+                }
             } else {
                 SampleCardArt(card = card)
             }

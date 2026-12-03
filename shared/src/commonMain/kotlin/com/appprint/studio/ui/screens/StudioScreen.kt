@@ -455,13 +455,13 @@ private fun SheetPageBar(
                 },
                 trailingIcon = if (state.pageCount > 1) {
                     {
-                        // Plain 18dp hit area, like the HTML's pl-2/pr-1 close button.
-                        // (IconButton would expand to the 48dp minimum touch target and
-                        // stretch the 36dp chip.)
+                        // Clear, accessible delete-X: 28dp hit area + tinted disc, not a tiny 13dp glyph.
                         Box(
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(28.dp)
                                 .clip(CircleShape)
+                                .background(scheme.errorContainer.copy(alpha = 0.92f))
+                                .border(1.dp, scheme.error.copy(alpha = 0.35f), CircleShape)
                                 .clickable { onRequestDelete(page) }
                                 .semantics {
                                     role = Role.Button
@@ -469,7 +469,7 @@ private fun SheetPageBar(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp), tint = scheme.onErrorContainer)
                         }
                     }
                 } else null,

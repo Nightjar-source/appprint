@@ -3,6 +3,7 @@ package com.appprint.studio.core.arrange
 import com.appprint.studio.core.export.PrintGeometry
 import com.appprint.studio.core.model.ArrangeMode
 import com.appprint.studio.core.model.CardItem
+import com.appprint.studio.core.model.CropRect
 import com.appprint.studio.core.model.SheetFrame
 import com.appprint.studio.core.model.SheetSettings
 import kotlin.math.abs
@@ -115,6 +116,26 @@ class InvariantsTest {
             val c = PrintGeometry.cover(iw, ih, bw, bh)
             assertTrue(c.x >= 0f && c.y >= 0f && c.width > 0f && c.height > 0f)
             assertTrue(c.x + c.width <= 1.0001f && c.y + c.height <= 1.0001f, "crop outside image: $c")
+        }
+    }
+
+    @Test
+    fun manual_crop_never_leaves_the_selected_region() {
+        val random = Random(4242)
+        for (i in 0..500) {
+            val iw = 40 + random.nextInt(4000)
+            val ih = 40 + random.nextInt(4000)
+            val bw = 1f + random.nextFloat() * 200f
+            val bh = 1f + random.nextFloat() * 200f
+            val l = random.nextFloat() * 0.7f
+            val t = random.nextFloat() * 0.7f
+            val crop = CropRect(l, t, (l + 0.1f + random.nextFloat() * (0.9f - l)).coerceAtMost(1f), (t + 0.1f + random.nextFloat() * (0.9f - t)).coerceAtMost(1f)).normalized()
+            val card = card(1L, bw, bh).copy(crop = crop)
+            val c = PrintGeometry.cover(card, iw, ih, bw, bh)
+            assertTrue(c.x >= crop.left - 0.0001f && c.y >= crop.top - 0.0001f, "crop escaped top/left: $c $crop")
+            assertTrue(c.x + c.width <= crop.right + 0.0001f, "crop escaped right: $c $crop")
+            assertTrue(c.y + c.height <= crop.bottom + 0.0001f, "crop escaped bottom: $c $crop")
+            assertTrue(c.width > 0f && c.height > 0f)
         }
     }
 

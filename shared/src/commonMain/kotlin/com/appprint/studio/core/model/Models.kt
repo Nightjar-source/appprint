@@ -185,6 +185,31 @@ data class SheetFrame(
     val allFramesOff: Boolean get() = !sheet && !card && !guides && !ruler
 }
 
+/** Normalized manual-crop rectangle in source-image coordinates (0..1). */
+@Serializable
+data class CropRect(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val right: Float = 1f,
+    val bottom: Float = 1f,
+) {
+    val width: Float get() = (right - left).coerceAtLeast(0f)
+    val height: Float get() = (bottom - top).coerceAtLeast(0f)
+    val isIdentity: Boolean get() = left <= 0f && top <= 0f && right >= 1f && bottom >= 1f
+
+    companion object {
+        val FULL = CropRect()
+    }
+}
+
+fun CropRect.normalized(): CropRect {
+    val r = right.coerceIn(0.01f, 1f)
+    val b = bottom.coerceIn(0.01f, 1f)
+    val l = left.coerceIn(0f, r - 0.01f)
+    val t = top.coerceIn(0f, b - 0.01f)
+    return CropRect(l, t, r, b)
+}
+
 /** A single card placed (or to place) on a sheet. Coordinates in millimetres. */
 @Serializable
 data class CardItem(
@@ -203,7 +228,11 @@ data class CardItem(
     /** Free 360° rotation (magnetic-snapped). */
     val freeRotation: Float = 0f,
     val imageUri: String? = null,
+    val imageWidthPx: Int = 0,
+    val imageHeightPx: Int = 0,
     val enhancedImageUri: String? = null,
+    /** Manual crop edges; null means the full image (legacy snapshots stay valid). */
+    val crop: CropRect? = null,
     val manualPlacement: Boolean = false,
     val autoRotated: Boolean = false,
     val autoShrunk: Boolean = false,

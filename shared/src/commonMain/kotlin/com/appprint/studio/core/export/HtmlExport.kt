@@ -65,6 +65,19 @@ object HtmlExport {
         return html.encodeToByteArray()
     }
 
+    /**
+     * CSS that maps the final source rectangle (cover inside the manual crop) exactly onto
+     * the card. No distortion: the image is scaled uniformly and positioned by that rect.
+     */
+    private fun croppedImageCss(card: CardItem, innerW: Float, innerH: Float): String {
+        val c = PrintGeometry.cover(card, 1, 1, innerW, innerH)
+        val w = (100f / c.width.coerceAtLeast(0.001f))
+        val h = (100f / c.height.coerceAtLeast(0.001f))
+        val x = -(c.x / c.width.coerceAtLeast(0.001f)) * 100f
+        val y = -(c.y / c.height.coerceAtLeast(0.001f)) * 100f
+        return "width:${w}%;height:${h}%;left:${x}%;top:${y}%;object-fit:fill;display:block;position:absolute"
+    }
+
     private fun cardHtml(card: CardItem, frame: SheetFrame, imageSource: (CardItem) -> String): String {
         val isRot90 = card.rotation % 180 != 0
         val innerW = if (isRot90) card.heightMm else card.widthMm
@@ -85,7 +98,7 @@ object HtmlExport {
         val innerContent = if (src.isNotEmpty()) {
             // The reference print engine uses cover: with the card sized to the photo's own
             // aspect ratio this fills the card edge-to-edge — no borders and no crop.
-            "<img src=\"${escapeHtml(src)}\" alt=\"${escapeHtml(card.name)}\" style=\"width:100%;height:100%;object-fit:cover;display:block\">"
+            "<img src=\"${escapeHtml(src)}\" alt=\"${escapeHtml(card.name)}\" style=\"${croppedImageCss(card, innerW, innerH)}\">"
         } else {
             val bg = if (card.typeKey == "passport") "#17365A" else "#FDFAF1"
             val fg = if (card.typeKey == "passport") "#ffffff" else "#1c1c1c"

@@ -5,6 +5,7 @@ package com.appprint.studio.ui.screens
 import com.appprint.studio.core.text.fmt
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Person
@@ -62,6 +64,9 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Article
@@ -93,15 +98,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.appprint.studio.core.arrange.SheetArranger
+import com.appprint.studio.core.platform.rememberCardBitmap
 import com.appprint.studio.core.model.ArrangeMode
 import com.appprint.studio.core.model.CardGuides
 import com.appprint.studio.core.model.CardItem
 import com.appprint.studio.core.model.CardType
+import com.appprint.studio.core.model.CropRect
+import com.appprint.studio.core.model.normalized
 import com.appprint.studio.core.model.EnhanceMode
 import com.appprint.studio.core.model.FrameStyle
 import com.appprint.studio.core.model.Orientation
@@ -122,6 +137,7 @@ import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostRim
+import kotlin.math.abs
 
 /**
  * Editing panels — the design's five tabs, ported literally from the HTML.
@@ -171,12 +187,13 @@ private fun PanelScaffold(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(StudioShapes.largeIncreased)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.weight(1f),
             )
@@ -1151,6 +1168,115 @@ private fun TypeGridChip(type: CardType, active: Boolean, onClick: () -> Unit) {
 // ---------------------------------------------------------------- enhance
 
 @Composable
+@Composable
+private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
+    val scheme = MaterialTheme.colorScheme
+    val bitmap = rememberCardBitmap(card.imageUri.orEmpty())
+    var crop by remember(card.id, card.crop) { mutableStateOf((card.crop ?: CropRect.FULL).normalized()) }
+    var edge by remember { mutableStateOf(0) } // 0=left 1=top 2=right 3=bottom
+    val ratio = if (bitmap != null && bitmap.height > 0) bitmap.width.toFloat() / bitmap.height else (card.widthMm / card.heightMm).coerceIn(0.4f, 2.5f)
+    val density = LocalDensity.current
+
+    PanelSectionHeader(Str.manual_crop)
+    Text(Str.manual_crop_hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().clip(StudioShapes.large).background(scheme.surfaceContainerLow),
+    ) {
+        val w = maxWidth
+        val h = w / ratio.coerceIn(0.4f, 2.5f)
+        val wPx = with(density) { w.toPx() }.coerceAtLeast(1f)
+        val hPx = with(density) { h.toPx() }.coerceAtLeast(1f)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(h)
+                .pointerInput(wPx, hPx) {
+                    detectDragGestures(
+                        onDragStart = { pos ->
+                            val dl = abs(pos.x - crop.left * wPx)
+                            val dt = abs(pos.y - crop.top * hPx)
+                            val dr = abs(pos.x - crop.right * wPx)
+                            val db = abs(pos.y - crop.bottom * hPx)
+                            edge = listOf(dl, dt, dr, db).indexOf(minOf(dl, dt, dr, db))
+                        },
+                        onDrag = { change, _ ->
+                            val nx = (change.position.x / wPx).coerceIn(0f, 1f)
+                            val ny = (change.position.y / hPx).coerceIn(0f, 1f)
+                            crop = when (edge) {
+                                0 -> crop.copy(left = nx.coerceAtMost(crop.right - 0.02f)).normalized()
+                                1 -> crop.copy(top = ny.coerceAtMost(crop.bottom - 0.02f)).normalized()
+                                2 -> crop.copy(right = nx.coerceAtLeast(crop.left + 0.02f)).normalized()
+                                else -> crop.copy(bottom = ny.coerceAtLeast(crop.top + 0.02f)).normalized()
+                            }
+                        },
+                    )
+                },
+        ) {
+            if (bitmap != null) {
+                Image(bitmap = bitmap, contentDescription = card.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val rect = androidx.compose.ui.geometry.Rect(crop.left * size.width, crop.top * size.height, crop.right * size.width, crop.bottom * size.height)
+                val dim = Color.Black.copy(alpha = 0.55f)
+                drawRect(dim, Offset.Zero, Size(size.width, rect.top))
+                drawRect(dim, Offset(0f, rect.bottom), Size(size.width, size.height - rect.bottom))
+                drawRect(dim, Offset(0f, rect.top), Size(rect.left, rect.height))
+                drawRect(dim, Offset(rect.right, rect.top), Size(size.width - rect.right, rect.height))
+                drawRect(scheme.primary, rect.topLeft, rect.size, style = Stroke(width = 3f))
+                val r = 6.dp.toPx()
+                listOf(rect.topLeft, Offset(rect.left, rect.bottom), Offset(rect.right, rect.top), rect.bottomRight).forEach { p ->
+                    drawCircle(Color.White, r + 1.5f, p)
+                    drawCircle(scheme.primary, r, p)
+                }
+            }
+        }
+    }
+
+    // Precise numeric fallback +/- controls (no dragging required).
+    listOf(
+        Str.crop_left to 0, Str.crop_top to 1, Str.crop_right to 2, Str.crop_bottom to 3,
+    ).forEach { (label, idx) ->
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+            val value = when (idx) { 0 -> crop.left; 1 -> crop.top; 2 -> crop.right; else -> crop.bottom }
+            androidx.compose.material3.TextButton(onClick = { crop = nudge(crop, idx, -0.005f) }, contentPadding = PaddingValues(0.dp)) {
+                Icon(Icons.Filled.Remove, contentDescription = "-", modifier = Modifier.size(16.dp))
+            }
+            Text(((value * 100f).toInt().toString() + "%"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(44.dp))
+            androidx.compose.material3.TextButton(onClick = { crop = nudge(crop, idx, 0.005f) }, contentPadding = PaddingValues(0.dp)) {
+                Icon(Icons.Filled.Add, contentDescription = "+", modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.material3.OutlinedButton(onClick = {
+            val fitted = com.appprint.studio.core.export.PrintGeometry.fitToCard(card.imageWidthPx, card.imageHeightPx, card.widthMm, card.heightMm)
+            viewModel.setManualCrop(card.id, fitted)
+            crop = fitted ?: CropRect.FULL
+        }, modifier = Modifier.weight(1f), shape = StudioShapes.button) {
+            Text(Str.crop_fit_card, style = MaterialTheme.typography.labelSmall)
+        }
+        androidx.compose.material3.TextButton(onClick = { viewModel.resetManualCrop(card.id); crop = CropRect.FULL }, modifier = Modifier.weight(1f)) {
+            Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(Str.crop_reset, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+    androidx.compose.material3.Button(onClick = { viewModel.setManualCrop(card.id, crop) }, modifier = Modifier.fillMaxWidth(), shape = StudioShapes.button) {
+        Icon(Icons.Filled.Crop, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(Str.crop_apply, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+private fun nudge(c: CropRect, idx: Int, d: Float): CropRect = when (idx) {
+    0 -> c.copy(left = (c.left + d).coerceIn(0f, c.right - 0.02f)).normalized()
+    1 -> c.copy(top = (c.top + d).coerceIn(0f, c.bottom - 0.02f)).normalized()
+    2 -> c.copy(right = (c.right + d).coerceIn(c.left + 0.02f, 1f)).normalized()
+    else -> c.copy(bottom = (c.bottom + d).coerceIn(c.top + 0.02f, 1f)).normalized()
+}
+
 fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
     val scheme = MaterialTheme.colorScheme
     // The panel must never be a dead end. If the current selection is missing or is a
@@ -1292,6 +1418,8 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             checked = state.settings.autoCropEdges,
             onCheckedChange = viewModel::setAutoCropEdges,
         )
+        // Manual precise crop for images / cards / IDs + automatic fit to name-card size.
+        ManualCropEditor(selected, viewModel)
 
         // فلاتر التحسين السريعة — نفس نمط أيقونات نافذة «Filter» (صورة + سطور) وبأسماء عربية
         PanelSectionHeader(Str.filter_title)

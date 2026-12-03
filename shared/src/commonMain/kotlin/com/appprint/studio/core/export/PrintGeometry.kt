@@ -1,6 +1,7 @@
 package com.appprint.studio.core.export
 
 import com.appprint.studio.core.model.CardItem
+import com.appprint.studio.core.model.CropRect
 
 /**
  * One geometry source for all three raster print engines (Android, JVM/Windows, Web/Wasm).
@@ -25,6 +26,40 @@ object PrintGeometry {
             width = sw.coerceIn(0f, 1f),
             height = sh.coerceIn(0f, 1f),
         )
+    }
+
+    /** Cover restricted to a card's manual crop rect, expressed in full-image normalized coords. */
+    fun cover(card: CardItem, imageWidth: Int, imageHeight: Int, boxWidth: Float, boxHeight: Float): Cover {
+        val crop = card.crop
+        if (crop == null || crop.isIdentity || crop.width <= 0f || crop.height <= 0f) {
+            return cover(imageWidth, imageHeight, boxWidth, boxHeight)
+        }
+        val cw = crop.width.coerceIn(0.01f, 1f)
+        val ch = crop.height.coerceIn(0.01f, 1f)
+        val l = crop.left.coerceIn(0f, 1f - cw)
+        val t = crop.top.coerceIn(0f, 1f - ch)
+        // Cover inside the cropped region, then map back into the full image.
+        val inner = cover(
+            maxOf(1, (cw * imageWidth).toInt()),
+            maxOf(1, (ch * imageHeight).toInt()),
+            boxWidth, boxHeight,
+        )
+        return Cover(
+            x = l + inner.x * cw,
+            y = t + inner.y * ch,
+            width = inner.width * cw,
+            height = inner.height * ch,
+        )
+    }
+
+    /** Centered crop that matches the card's own aspect ratio — «auto-fit to name-card size». */
+    fun fitToCard(imageWidth: Int, imageHeight: Int, cardWidthMm: Float, cardHeightMm: Float): CropRect? {
+        if (imageWidth <= 0 || imageHeight <= 0 || cardWidthMm <= 0f || cardHeightMm <= 0f) return null
+        val imageRatio = imageWidth.toFloat() / imageHeight
+        val cardRatio = cardWidthMm / cardHeightMm
+        val w = if (imageRatio > cardRatio) cardRatio / imageRatio else 1f
+        val h = if (imageRatio > cardRatio) 1f else imageRatio / cardRatio
+        return CropRect((1f - w) / 2f, (1f - h) / 2f, (1f + w) / 2f, (1f + h) / 2f)
     }
 
     /** Total visual rotation including the free angle and the enhance tilt, on every platform. */

@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import com.appprint.studio.ui.theme.StudioShapes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -75,9 +76,9 @@ fun HtmlDialog(
                     scaleY = s
                     translationY = (1f - progress.value) * 48f
                 }
-                .clip(RoundedCornerShape(24.dp))
+                .clip(StudioShapes.dialog)
                 .background(scheme.surfaceContainerHigh)
-                .border(1.dp, scheme.outlineVariant, RoundedCornerShape(24.dp))
+                .border(1.dp, scheme.outlineVariant, StudioShapes.dialog)
                 .clickable(interactionSource = dialog, indication = null) { /* eat taps */ }
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -87,24 +88,30 @@ fun HtmlDialog(
     }
 }
 
-/** Design-style dialog header: title (start-aligned) + circular close X. */
+/** M3 Expressive dialog header: clear title bar + prominent accessible close X. */
 @Composable
 fun HtmlDialogHeader(title: String, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(StudioShapes.largeIncreased)
+            .padding(vertical = 2.dp),
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Black,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
+        IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
             Icon(
                 Icons.Filled.Close,
                 contentDescription = "إغلاق",
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(22.dp),
+                tint = scheme.onSurface,
             )
         }
     }

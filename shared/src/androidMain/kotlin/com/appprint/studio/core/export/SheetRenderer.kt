@@ -98,7 +98,7 @@ object SheetRenderer {
             val imageSource = card.enhancedImageUri?.takeIf { it.isNotEmpty() } ?: card.imageUri
             var drewImage = false
             if (imageSource != null) {
-                drewImage = drawEnhancedImage(canvas, imageSource, innerW, innerH, card.enhance)
+                drewImage = drawEnhancedImage(canvas, imageSource, innerW, innerH, card)
             }
             if (!drewImage) drawSampleArt(canvas, card, innerW, innerH)
             canvas.restore()
@@ -134,18 +134,17 @@ object SheetRenderer {
         return bitmap
     }
 
-    private fun drawEnhancedImage(canvas: Canvas, path: String, innerW: Float, innerH: Float, enhance: com.appprint.studio.core.model.EnhanceSettings): Boolean {
+    private fun drawEnhancedImage(canvas: Canvas, path: String, innerW: Float, innerH: Float, card: CardItem): Boolean {
         val file = File(path.removePrefix("file://"))
         if (!file.exists()) return false
         var bmp = decodeSampled(file.absolutePath, maxDimensionPx = 1600) ?: return false
-        if (!enhance.isIdentity) {
-            val enhanced = enhanceBitmap(bmp, enhance)
+        if (!card.enhance.isIdentity) {
+            val enhanced = enhanceBitmap(bmp, card.enhance)
             bmp.recycle()
             bmp = enhanced
         }
-        // Cover, like the reference print engine: the card dimensions already follow the
-        // photo's aspect ratio, so this fills edge-to-edge with no borders and no visible crop.
-        val crop = PrintGeometry.cover(bmp.width, bmp.height, innerW, innerH)
+        // Cover inside the card's manual crop (or the full image when none is set).
+        val crop = PrintGeometry.cover(card, bmp.width, bmp.height, innerW, innerH)
         val src = Rect(
             (crop.x * bmp.width).toInt().coerceAtLeast(0),
             (crop.y * bmp.height).toInt().coerceAtLeast(0),
