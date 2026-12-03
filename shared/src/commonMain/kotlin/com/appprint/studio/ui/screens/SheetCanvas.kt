@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -60,6 +61,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -70,8 +75,12 @@ import com.appprint.studio.ui.TabatiUiState
 import com.appprint.studio.ui.TabatiViewModel
 import com.appprint.studio.ui.ZoomMode
 import com.appprint.studio.ui.components.Chrome
+import com.appprint.studio.ui.components.liquidGlass
 import com.appprint.studio.ui.components.pressScale
+import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
+import com.appprint.studio.ui.theme.StudioShapes
+import com.appprint.studio.ui.theme.pressMorph
 
 /** Compose dp per millimetre (96 dp/inch). */
 private const val DP_PER_MM = 3.7795276f
@@ -348,6 +357,44 @@ fun SheetCanvas(
                                     modifier = Modifier.offset(y = rulerTotalDp.dp),
                                 )
                             }
+                        }
+                    }
+
+                    // ------------------------------------------------ official paper size
+                    // Anchored to the sheet itself: the selector floats just above the paper
+                    // (never at the cursor or tucked under the floating chrome), so it stays
+                    // where the eye already is while choosing a size.
+                    val paperInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .offset(y = -((contentH * zoom) / 2f).dp - 26.dp)
+                            .height(32.dp)
+                            .liquidGlass(StudioShapes.button, elevation = 10.dp)
+                            .pressMorph(paperInteraction)
+                            .clickable(
+                                interactionSource = paperInteraction,
+                                indication = null,
+                                onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.PAPER) },
+                            )
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = Str.paper_size
+                            }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Text(
+                                "${Str.paper_size}: ${settings.sheetWidthMm.toInt()}×${settings.sheetHeightMm.toInt()}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                            )
                         }
                     }
             }

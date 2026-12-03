@@ -93,7 +93,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -163,13 +162,10 @@ private fun PanelScaffold(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     val maxPanelH = with(density) { windowInfo.containerSize.height.toDp() } - panelTopInset - 24.dp
-    // M3 Expressive XXL outer corner with optical inner roundness (48 − 14 = 34 dp).
+    // Floating ghost window: content shows through from every edge. No fill, no blur, no
+    // color block — only a 1dp ghost rim keeps the boundary readable (title bar included).
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
-    // Floating ghost window: content shows through from every edge; a 1dp ghost rim keeps
-    // the boundary visible without turning the panel into an opaque color block.
-    val schemeColor = scheme.surfaceContainerLow
-    val panelOpacity = 0.12f
     Column(
         modifier = Modifier
             // Wrap the content: the frame grows and shrinks with the section, smoothly.
@@ -178,10 +174,8 @@ private fun PanelScaffold(
             .animateContentSize(animationSpec = Motion.waterSize())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = panelTopInset)
-            .shadow(10.dp, outer, clip = true)
             .clip(outer)
-            .background(schemeColor.copy(alpha = panelOpacity), outer)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.48f), outer)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), outer)
             .ghostRim(48.dp),
     ) {
         // Pinned header — the title stays put while settings scroll underneath.
@@ -238,7 +232,7 @@ private fun PanelScaffold(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp)
                 .height(1.dp)
-                .background(scheme.outlineVariant.copy(alpha = 0.35f)),
+                .background(scheme.outlineVariant.copy(alpha = 0.22f)),
         )
         val panelScroll = rememberScrollState()
         Column(
@@ -250,7 +244,7 @@ private fun PanelScaffold(
                 // Scrollbar and fog span the full window width (edge to edge); the content
                 // itself keeps its 14dp inset via the inner column below.
                 .overlayVerticalScrollbar(panelScroll)
-                .fogEdges(state = panelScroll, color = scheme.surfaceContainerLow.copy(alpha = 0.14f))
+                .fogEdges(state = panelScroll, color = scheme.surfaceContainerLow.copy(alpha = 0.06f))
                 .ghostRim(34.dp),
         ) {
             Column(
@@ -1222,9 +1216,24 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
                 drawRect(dim, Offset(0f, rect.bottom), Size(size.width, size.height - rect.bottom))
                 drawRect(dim, Offset(0f, rect.top), Size(rect.left, rect.height))
                 drawRect(dim, Offset(rect.right, rect.top), Size(size.width - rect.right, rect.height))
-                drawRect(scheme.primary, rect.topLeft, rect.size, style = Stroke(width = 3f))
+                // Four draggable edges: the active one lights up so the gesture is obvious.
+                val edgeWidth = 2.5.dp.toPx()
+                val activeWidth = 4.dp.toPx()
+                drawLine(if (edge == 0) scheme.primary else Color.White, Offset(rect.left, rect.top), Offset(rect.left, rect.bottom), if (edge == 0) activeWidth else edgeWidth)
+                drawLine(if (edge == 1) scheme.primary else Color.White, Offset(rect.left, rect.top), Offset(rect.right, rect.top), if (edge == 1) activeWidth else edgeWidth)
+                drawLine(if (edge == 2) scheme.primary else Color.White, Offset(rect.right, rect.top), Offset(rect.right, rect.bottom), if (edge == 2) activeWidth else edgeWidth)
+                drawLine(if (edge == 3) scheme.primary else Color.White, Offset(rect.left, rect.bottom), Offset(rect.right, rect.bottom), if (edge == 3) activeWidth else edgeWidth)
                 val r = 6.dp.toPx()
-                listOf(rect.topLeft, Offset(rect.left, rect.bottom), Offset(rect.right, rect.top), rect.bottomRight).forEach { p ->
+                listOf(
+                    rect.topLeft,
+                    Offset(rect.left, rect.bottom),
+                    Offset(rect.right, rect.top),
+                    rect.bottomRight,
+                    Offset(rect.center.x, rect.top),
+                    Offset(rect.center.x, rect.bottom),
+                    Offset(rect.left, rect.center.y),
+                    Offset(rect.right, rect.center.y),
+                ).forEach { p ->
                     drawCircle(Color.White, r + 1.5f, p)
                     drawCircle(scheme.primary, r, p)
                 }
@@ -1380,7 +1389,7 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             )
             ActionPill(
                 icon = Icons.Filled.Crop,
-                label = Str.auto_crop_all,
+                label = Str.auto_crop,
                 container = scheme.secondaryContainer,
                 onContainer = scheme.onSecondaryContainer,
                 enabled = !state.processing,

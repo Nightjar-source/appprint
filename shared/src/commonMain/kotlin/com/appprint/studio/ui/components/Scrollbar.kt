@@ -1,11 +1,19 @@
 package com.appprint.studio.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -15,16 +23,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.appprint.studio.ui.theme.Motion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
- * Liquid-ghost scroll capsule: it appears on scroll, then melts away with the water spring.
- * It never reserves layout space and is drawn behind the content, so scrolling stays buttery.
+ * Smart liquid scrollbar: a gradient capsule that grows under the finger, can be dragged
+ * like a real thumb, shows a faint 1dp track and melts away when idle. It never reserves
+ * layout space, so the settings content keeps its full width.
  */
 @Composable
 fun Modifier.overlayVerticalScrollbar(
@@ -34,6 +45,14 @@ fun Modifier.overlayVerticalScrollbar(
     val scheme = MaterialTheme.colorScheme
     val thumbBrush = Brush.verticalGradient(listOf(scheme.primary, scheme.secondary))
     val ghost = remember { Animatable(0f) }
+    var active by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val barW by animateDpAsState(
+        targetValue = if (active) width * 1.9f else width,
+        animationSpec = tween(durationMillis = 180),
+        label = "scrollbarWidth",
+    )
+
     LaunchedEffect(Unit) {
         var hideJob: Job? = null
         var first = true
@@ -42,6 +61,7 @@ fun Modifier.overlayVerticalScrollbar(
                 first = false
                 return@collect
             }
+            if (active) return@collect
             hideJob?.cancel()
             ghost.snapTo(1f)
             hideJob = launch {
@@ -50,25 +70,66 @@ fun Modifier.overlayVerticalScrollbar(
             }
         }
     }
-    return drawBehind {
-        val alpha = ghost.value
-        if (alpha <= 0.001f || state.maxValue <= 0) return@drawBehind
-        val viewport = size.height
-        val content = state.maxValue + viewport
-        val minThumb = 36.dp.toPx().coerceAtMost(viewport)
-        val thumbH = (viewport * viewport / content).coerceAtLeast(minThumb)
-        val inset = 1.dp.toPx()
-        val barW = width.toPx().coerceAtMost(size.width / 4f)
-        val y = (state.value.toFloat() / state.maxValue.toFloat()) * (viewport - thumbH)
-        // Smart capsule: M3 colours, proportional length, 1dp ghost edge, melts away when idle.
-        drawRoundRect(
-            brush = thumbBrush,
-            topLeft = Offset(size.width - barW - inset, y),
-            size = Size(barW, thumbH),
-            cornerRadius = CornerRadius(barW / 2f),
-            alpha = 0.9f * alpha,
-        )
-    }
+
+    return this
+        // Draggable thumb: only presses on the trailing edge become thumb drags, so normal
+        // one-finger scrolling everywhere else keeps working exactly as before.
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val touchZone = 24.dp.toPx()
+                if (state.maxValue <= 0 || down.position.x < size.width - touchZone) {
+                    return@awaitEachGesture
+                }
+                active = true
+                ghost.snapTo(1f)
+                val viewport = size.height.toFloat().coerceAtLeast(1f)
+                val content = state.maxValue + viewport
+                val thumbH = (viewport * viewport / content)
+                    .coerceIn(36.dp.toPx().coerceAtMost(viewport), viewport)
+                val travel = (viewport - thumbH).coerceAtLeast(1f)
+                var change = down
+                change.consume()
+                while (change.pressed) {
+                    val fraction = ((change.position.y - thumbH / 2f) / travel).coerceIn(0f, 1f)
+                    state.scrollTo((fraction * state.maxValue).roundToInt())
+                    change = awaitPointerEvent().changes.firstOrNull() ?: break
+                    change.consume()
+                }
+                active = false
+                scope.launch {
+                    delay(1_200)
+                    ghost.animateTo(0f, Motion.water())
+                }
+            }
+        }
+        .drawBehind {
+            val alpha = ghost.value
+            if (alpha <= 0.001f || state.maxValue <= 0) return@drawBehind
+            val viewport = size.height
+            val content = state.maxValue + viewport
+            val minThumb = 36.dp.toPx().coerceAtMost(viewport)
+            val thumbH = (viewport * viewport / content).coerceAtLeast(minThumb)
+            val inset = 1.dp.toPx()
+            val barWpx = barW.toPx().coerceAtMost(size.width / 4f)
+            val x = size.width - barWpx - inset
+            val y = (state.value.toFloat() / state.maxValue.toFloat()) * (viewport - thumbH)
+            // 1dp ghost track keeps the edge reading as a real rail without a gray slab.
+            drawRoundRect(
+                color = scheme.onSurface.copy(alpha = 0.10f * alpha),
+                topLeft = Offset(x + barWpx / 2f - 0.5.dp.toPx(), 3.dp.toPx()),
+                size = Size(1.dp.toPx(), (viewport - 6.dp.toPx()).coerceAtLeast(1f)),
+                cornerRadius = CornerRadius(0.5.dp.toPx()),
+            )
+            // Smart capsule: M3 gradient, proportional length, melts away when idle.
+            drawRoundRect(
+                brush = thumbBrush,
+                topLeft = Offset(x, y),
+                size = Size(barWpx, thumbH),
+                cornerRadius = CornerRadius(barWpx / 2f),
+                alpha = 0.95f * alpha,
+            )
+        }
 }
 
 /**

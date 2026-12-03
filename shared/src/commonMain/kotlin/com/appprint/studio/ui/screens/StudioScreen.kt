@@ -91,14 +91,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appprint.studio.ui.StudioSection
 import com.appprint.studio.ui.TabatiViewModel
 import com.appprint.studio.ui.components.Chrome
-import com.appprint.studio.ui.components.liquidGlass
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.platform.PlatformBackHandler
 import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
-import com.appprint.studio.ui.theme.pressMorph
 
 /**
  * The Studio — the canvas fills the screen; sections open as a side panel on
@@ -160,40 +158,6 @@ fun StudioScreen(
                     onRequestDelete = { page -> onDeletePageIdxChange(page) },
                     onArrange = viewModel::arrangeSmart,
                     onResetAll = { onClearAllOpenChange(true) },
-                )
-            }
-        }
-
-        // ------------------------------------ official paper size — above the sheet
-        // The paper-size selector floats over the canvas above the paper, never hidden
-        // under the navigation pill or behind the settings panel.
-        val paperInteraction = remember { MutableInteractionSource() }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(
-                    top = Chrome.topReserve() + 58.dp,
-                    end = if (showRail && state.section != com.appprint.studio.ui.StudioSection.SHEET) floatingPanelWidth else 0.dp,
-                )
-                .height(36.dp)
-                .liquidGlass(StudioShapes.button, elevation = 14.dp)
-                .pressMorph(paperInteraction)
-                .clickable(
-                    interactionSource = paperInteraction,
-                    indication = null,
-                    onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.PAPER) },
-                )
-                .semantics { role = Role.Button; contentDescription = Str.paper_size }
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(
-                    "${Str.paper_size}: ${state.settings.sheetWidthMm.toInt()}×${state.settings.sheetHeightMm.toInt()}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
                 )
             }
         }
