@@ -81,7 +81,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.AbsoluteAlignment
 import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
@@ -707,18 +709,21 @@ private fun FloatingNavPill(
         .asPaddingValues()
         .calculateBottomPadding() + Chrome.EdgeInset
 
-    // Real measured geometry instead of index math: each destination reports its physical
-    // bounds, so the droplet lands exactly on the icon in RTL, LTR and at any width.
+    // Physical root coordinates: immune to RTL mirroring. The pill's own box is measured too,
+    // so the droplet is placed relative to the glass container, not to the screen origin.
     val bounds = remember { mutableStateMapOf<Int, Rect>() }
+    var containerRect by remember { mutableStateOf(Rect.Zero) }
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
     val cell = bounds[selectedIndex]
-    // boundsInParent is always left-based (RTL only reorders placement), so the measured centre
-    // is already the true x. The indicator is aligned to the *start* edge (right in RTL) and the
-    // translation is applied in raw pixels — hence no mirroring arithmetic.
-    val targetX = cell?.center?.x ?: 0f
+    val indW = 46.dp
+    val indH = 28.dp
+    val indWPx = with(density) { indW.toPx() }
+    val indHPx = with(density) { indH.toPx() }
+    val targetX = if (cell != null) cell.center.x - containerRect.left - indWPx / 2f else 0f
+    val targetY = if (cell != null) cell.top - containerRect.top + (cell.height - indHPx) / 2f else 0f
     val droplet = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedIndex, targetX, bounds.size) {
+    LaunchedEffect(selectedIndex, targetX, bounds.size, containerRect) {
         if (bounds.isEmpty()) return@LaunchedEffect
         if (!placed) {
             droplet.snapTo(targetX)
@@ -727,13 +732,6 @@ private fun FloatingNavPill(
             droplet.animateTo(targetX, Motion.navIndicator())
         }
     }
-    val indW = 46.dp
-    val indH = 28.dp
-    val indWPx = with(density) { indW.toPx() }
-    val indHPx = with(density) { indH.toPx() }
-    // Read the droplet in the draw phase (graphicsLayer) — never in composition — so the
-    // 120 Hz glide costs one redraw per frame instead of a full recomposition of the bar.
-    val indTopPx = (cell?.top ?: 0f) + ((cell?.height ?: indHPx) - indHPx) / 2f
 
     Row(
         modifier = modifier.fillMaxWidth().padding(
@@ -766,17 +764,18 @@ private fun FloatingNavPill(
                 .weight(1f)
                 .height(Chrome.NavBarDp)
                 .widthIn(max = 512.dp)
+                .onGloballyPositioned { containerRect = it.boundsInRoot() }
                 .liquidGlass(StudioShapes.full, elevation = 18.dp),
         ) {
             // One liquid droplet, icon-sized (M3 active indicator) — never a full-cell slab.
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
+                    .align(AbsoluteAlignment.TopLeft)
                     .width(indW)
                     .height(indH)
                     .graphicsLayer {
-                        translationX = droplet.value - indWPx / 2f
-                        translationY = indTopPx
+                        translationX = droplet.value
+                        translationY = targetY
                         val speed = kotlin.math.abs(droplet.velocity)
                         val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
                         scaleX = 1f + stretch
@@ -798,7 +797,7 @@ private fun FloatingNavPill(
                         onSelect = { onSelect(destination.section) },
                         modifier = Modifier
                             .weight(1f)
-                            .onGloballyPositioned { bounds[index] = it.boundsInParent() },
+                            .onGloballyPositioned { bounds[index] = it.boundsInRoot() },
                     )
                 }
             }
@@ -900,12 +899,18 @@ private fun FloatingRail(
     val railW = Chrome.adaptiveRailWidth()
 
     val bounds = remember { mutableStateMapOf<Int, Rect>() }
+    var containerRect by remember { mutableStateOf(Rect.Zero) }
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
     val cell = bounds[selectedIndex]
-    val targetY = (cell?.top ?: 0f) + with(density) { 16.dp.toPx() }
+    val indW = 56.dp
+    val indH = 32.dp
+    val indHPx = with(density) { indH.toPx() }
+    // Root coordinates stay glued to the selected cell even when the rail scrolls; no
+    // double scroll subtraction, no RTL mirroring, no index math.
+    val targetY = if (cell != null) cell.top - containerRect.top + (cell.height - indHPx) / 2f else 0f
     val droplet = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedIndex, targetY, bounds.size) {
+    LaunchedEffect(selectedIndex, targetY, bounds.size, containerRect) {
         if (bounds.isEmpty()) return@LaunchedEffect
         if (!placed) {
             droplet.snapTo(targetY)
@@ -914,10 +919,6 @@ private fun FloatingRail(
             droplet.animateTo(targetY, Motion.navIndicator())
         }
     }
-    val indW = 56.dp
-    val indH = 32.dp
-    // Content coordinates come from the scrolled Column, so the droplet subtracts the scroll
-    // offset in the draw phase — it stays glued to its icon instead of drifting when the rail scrolls.
     val railScroll = rememberScrollState()
 
     Box(
@@ -928,8 +929,9 @@ private fun FloatingRail(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .onGloballyPositioned { containerRect = it.boundsInRoot() }
                 .liquidGlass(
-                    com.appprint.studio.ui.theme.StudioShapes.extraLargeIncreased,
+                    StudioShapes.card,
                     elevation = 18.dp,
                     rimRadius = 32.dp,
                 ),
@@ -941,16 +943,16 @@ private fun FloatingRail(
                         .width(indW)
                         .height(indH)
                         .graphicsLayer {
-                            // Glued to the selected cell; subtract scroll offset in draw phase.
-                            translationY = droplet.value - railScroll.value
+                            // Already root-relative; never subtract scroll twice.
+                            translationY = droplet.value
                             val speed = kotlin.math.abs(droplet.velocity)
                             val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
                             scaleY = 1f + stretch
                             scaleX = 1f - stretch * 0.35f
                         }
-                        .clip(StudioShapes.full)
+                        .clip(StudioShapes.navigationIndicator)
                         .background(scheme.secondaryContainer.copy(alpha = 0.92f))
-                        .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.full)
+                        .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.navigationIndicator)
                         .align(Alignment.TopCenter),
                 )
                 Column(
@@ -964,7 +966,7 @@ private fun FloatingRail(
                             selected = destination.section == current,
                             badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
                             onSelect = { onSelect(destination.section) },
-                            modifier = Modifier.onGloballyPositioned { bounds[index] = it.boundsInParent() },
+                            modifier = Modifier.onGloballyPositioned { bounds[index] = it.boundsInRoot() },
                         )
                     }
                 }

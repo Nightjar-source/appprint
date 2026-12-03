@@ -117,6 +117,7 @@ import com.appprint.studio.ui.components.PanelToggleRow
 import com.appprint.studio.ui.components.fogEdges
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.pressScale
+import com.appprint.studio.ui.theme.pressMorph
 import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
@@ -180,14 +181,16 @@ private fun PanelScaffold(
                 modifier = Modifier.weight(1f),
             )
             if (state.cards.isNotEmpty()) {
+                val arrangeInteraction = remember { MutableInteractionSource() }
                 androidx.compose.material3.FilledTonalButton(
                     onClick = viewModel::arrangeSmart,
+                    interactionSource = arrangeInteraction,
                     colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                         containerColor = scheme.surfaceContainerLow.copy(alpha = 0f),
                         contentColor = scheme.primary,
                     ),
-                    shape = StudioShapes.full,
-                    modifier = Modifier.height(40.dp),
+                    shape = StudioShapes.button,
+                    modifier = Modifier.height(40.dp).pressMorph(arrangeInteraction),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -197,14 +200,16 @@ private fun PanelScaffold(
             }
             trailing?.invoke()
             Spacer6()
+            val doneInteraction = remember { MutableInteractionSource() }
             androidx.compose.material3.Button(
                 onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.SHEET) },
+                interactionSource = doneInteraction,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     containerColor = scheme.surfaceContainerLow.copy(alpha = 0f),
                     contentColor = scheme.primary,
                 ),
-                shape = StudioShapes.full,
-                modifier = Modifier.height(40.dp),
+                shape = StudioShapes.button,
+                modifier = Modifier.height(40.dp).pressMorph(doneInteraction),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
             ) {
                 Text(Str.done, fontWeight = FontWeight.Bold)
@@ -293,10 +298,10 @@ private fun SectionBox(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(StudioShapes.listItem)
             // Section grouping without any color block or blur.
             .background(Color.Transparent)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.12f), StudioShapes.listItem)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
