@@ -12,6 +12,7 @@ import com.appprint.studio.core.model.ArrangeMode
 import com.appprint.studio.core.model.CardItem
 import com.appprint.studio.core.model.CardType
 import com.appprint.studio.core.model.CropRect
+import com.appprint.studio.core.model.normalized
 import com.appprint.studio.core.model.EnhanceSettings
 import com.appprint.studio.core.model.FrameStyle
 import com.appprint.studio.core.model.Orientation
