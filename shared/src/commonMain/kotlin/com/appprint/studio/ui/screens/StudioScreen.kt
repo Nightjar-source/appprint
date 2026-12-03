@@ -337,7 +337,7 @@ private fun SectionHost(
                 scaleIn(initialScale = 0.98f, animationSpec = Motion.fast())) togetherWith
                 (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.fastOffset()) { -it / 60 } +
                     scaleOut(targetScale = 0.98f, animationSpec = Motion.fast())) using
-                SizeTransform(clip = false, animationSpec = Motion.waterSize())
+                SizeTransform(false, Motion.waterSize())
         },
         modifier = Modifier.fillMaxWidth().clip(com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge),
         contentAlignment = Alignment.TopStart,
