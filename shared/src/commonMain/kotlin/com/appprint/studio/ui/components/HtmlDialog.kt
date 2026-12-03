@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -106,7 +107,11 @@ fun HtmlDialogHeader(title: String, onDismiss: () -> Unit) {
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.size(40.dp),
+            colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Transparent),
+        ) {
             Icon(
                 Icons.Filled.Close,
                 contentDescription = "إغلاق",

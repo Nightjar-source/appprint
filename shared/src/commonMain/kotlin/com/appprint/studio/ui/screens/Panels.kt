@@ -166,9 +166,10 @@ private fun PanelScaffold(
     // M3 Expressive XXL outer corner with optical inner roundness (48 − 14 = 34 dp).
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
-    // Clear floating window: only 10% transparency, no opaque color block, no blur.
+    // Floating ghost window: content shows through from every edge; a 1dp ghost rim keeps
+    // the boundary visible without turning the panel into an opaque color block.
     val schemeColor = scheme.surfaceContainerLow
-    val panelOpacity = 0.90f // 1 - 0.10 transparency
+    val panelOpacity = 0.12f
     Column(
         modifier = Modifier
             // Wrap the content: the frame grows and shrinks with the section, smoothly.
@@ -177,10 +178,10 @@ private fun PanelScaffold(
             .animateContentSize(animationSpec = Motion.waterSize())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = panelTopInset)
-            .shadow(16.dp, outer, clip = true)
+            .shadow(10.dp, outer, clip = true)
             .clip(outer)
             .background(schemeColor.copy(alpha = panelOpacity), outer)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), outer)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.48f), outer)
             .ghostRim(48.dp),
     ) {
         // Pinned header — the title stays put while settings scroll underneath.
@@ -1290,6 +1291,7 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         if (selectedId != null && state.selectedCardId != selectedId) viewModel.selectCard(selectedId)
     }
     val imageCount = state.cards.count { it.imageUri != null }
+    var manualCropOpen by remember { mutableStateOf(false) }
 
     PanelScaffold(title = Str.section_enhance, state = state, viewModel = viewModel) {
         if (state.cards.size > 1) {
@@ -1386,6 +1388,13 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 onLongClick = viewModel::autoCropAll,
             )
             ActionPill(
+                icon = Icons.Filled.Crop,
+                label = Str.manual_crop,
+                container = if (manualCropOpen) scheme.primary else scheme.tertiaryContainer,
+                onContainer = if (manualCropOpen) scheme.onPrimary else scheme.onTertiaryContainer,
+                onClick = { manualCropOpen = !manualCropOpen },
+            )
+            ActionPill(
                 label = if (state.compareBefore) Str.compare_after else Str.compare_before,
                 container = if (state.compareBefore) scheme.primary else scheme.surfaceContainerHighest,
                 onContainer = if (state.compareBefore) scheme.onPrimary else scheme.onSurface,
@@ -1418,8 +1427,8 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             checked = state.settings.autoCropEdges,
             onCheckedChange = viewModel::setAutoCropEdges,
         )
-        // Manual precise crop for images / cards / IDs + automatic fit to name-card size.
-        ManualCropEditor(selected, viewModel)
+        // Manual precise crop opens only when its action is selected; drag the edges or use +/-.
+        if (manualCropOpen) ManualCropEditor(selected, viewModel)
 
         // فلاتر التحسين السريعة — نفس نمط أيقونات نافذة «Filter» (صورة + سطور) وبأسماء عربية
         PanelSectionHeader(Str.filter_title)

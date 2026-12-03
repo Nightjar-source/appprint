@@ -29,9 +29,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun Modifier.overlayVerticalScrollbar(
     state: ScrollState,
-    width: Dp = 3.dp,
+    width: Dp = 4.dp,
 ): Modifier {
-    val barColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
+    val scheme = MaterialTheme.colorScheme
+    val thumbBrush = Brush.verticalGradient(listOf(scheme.primary, scheme.secondary))
     val ghost = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         var hideJob: Job? = null
@@ -44,7 +45,7 @@ fun Modifier.overlayVerticalScrollbar(
             hideJob?.cancel()
             ghost.snapTo(1f)
             hideJob = launch {
-                delay(1_400)
+                delay(1_200)
                 ghost.animateTo(0f, Motion.water())
             }
         }
@@ -54,16 +55,18 @@ fun Modifier.overlayVerticalScrollbar(
         if (alpha <= 0.001f || state.maxValue <= 0) return@drawBehind
         val viewport = size.height
         val content = state.maxValue + viewport
-        val minThumb = 40.dp.toPx().coerceAtMost(viewport)
+        val minThumb = 36.dp.toPx().coerceAtMost(viewport)
         val thumbH = (viewport * viewport / content).coerceAtLeast(minThumb)
-        val inset = 2.dp.toPx()
+        val inset = 1.dp.toPx()
         val barW = width.toPx().coerceAtMost(size.width / 4f)
         val y = (state.value.toFloat() / state.maxValue.toFloat()) * (viewport - thumbH)
+        // Smart capsule: M3 colours, proportional length, 1dp ghost edge, melts away when idle.
         drawRoundRect(
-            color = barColor.copy(alpha = barColor.alpha * alpha),
+            brush = thumbBrush,
             topLeft = Offset(size.width - barW - inset, y),
             size = Size(barW, thumbH),
             cornerRadius = CornerRadius(barW / 2f),
+            alpha = 0.9f * alpha,
         )
     }
 }
