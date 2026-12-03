@@ -82,7 +82,7 @@ fun Modifier.overlayVerticalScrollbar(
                     return@awaitEachGesture
                 }
                 active = true
-                ghost.snapTo(1f)
+                scope.launch { ghost.snapTo(1f) }
                 val viewport = size.height.toFloat().coerceAtLeast(1f)
                 val content = state.maxValue + viewport
                 val thumbH = (viewport * viewport / content)
@@ -92,7 +92,10 @@ fun Modifier.overlayVerticalScrollbar(
                 change.consume()
                 while (change.pressed) {
                     val fraction = ((change.position.y - thumbH / 2f) / travel).coerceIn(0f, 1f)
-                    state.scrollTo((fraction * state.maxValue).roundToInt())
+                    // Restricted suspension scope: move the scroll state with the non-suspend
+                    // raw-delta API instead of the suspending scrollTo().
+                    val target = (fraction * state.maxValue).roundToInt()
+                    state.dispatchRawDelta((target - state.value).toFloat())
                     change = awaitPointerEvent().changes.firstOrNull() ?: break
                     change.consume()
                 }
