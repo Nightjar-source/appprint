@@ -81,7 +81,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.AbsoluteAlignment
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -719,7 +718,11 @@ private fun FloatingNavPill(
     val indH = 28.dp
     val indWPx = with(density) { indW.toPx() }
     val indHPx = with(density) { indH.toPx() }
-    val targetX = if (cell != null) cell.center.x - containerRect.left - indWPx / 2f else 0f
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Physical left offset of the capsule centre; in RTL the TopEnd anchor is the physical
+    // left edge, so subtract its base position from the translation.
+    val physicalLeft = if (cell != null) cell.center.x - containerRect.left - indWPx / 2f else 0f
+    val targetX = if (rtl) physicalLeft + indWPx - containerRect.width else physicalLeft
     val targetY = if (cell != null) cell.top - containerRect.top + (cell.height - indHPx) / 2f else 0f
     val droplet = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
@@ -770,7 +773,7 @@ private fun FloatingNavPill(
             // One liquid droplet, icon-sized (M3 active indicator) — never a full-cell slab.
             Box(
                 modifier = Modifier
-                    .align(AbsoluteAlignment.TopLeft)
+                    .align(if (rtl) Alignment.TopEnd else Alignment.TopStart)
                     .width(indW)
                     .height(indH)
                     .graphicsLayer {
