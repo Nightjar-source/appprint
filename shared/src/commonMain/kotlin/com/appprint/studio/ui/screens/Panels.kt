@@ -511,7 +511,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(StudioShapes.large)
                     .background(MaterialTheme.colorScheme.surfaceContainer),
             ) {
                 Canvas(modifier = Modifier.matchParentSize()) {
@@ -560,7 +560,7 @@ private fun ModeChip(
     val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(StudioShapes.large)
             .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -822,9 +822,9 @@ private fun CardEditorRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(StudioShapes.large)
             .background(if (selected) scheme.surfaceContainerHighest else scheme.surfaceContainer)
-            .border(1.5.dp, if (selected) scheme.primary else scheme.outlineVariant, RoundedCornerShape(16.dp))
+            .border(1.5.dp, if (selected) scheme.primary else scheme.outlineVariant, StudioShapes.large)
             .clickable(interactionSource = interaction, indication = null, onClick = onSelect)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -927,7 +927,7 @@ private fun CardEditorRow(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(StudioShapes.medium)
                 .background(scheme.surfaceContainerLow)
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1188,7 +1188,7 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(StudioShapes.large)
                     .background(scheme.secondaryContainer)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1541,7 +1541,7 @@ private fun FrameToggleRow(label: String, checked: Boolean, onCheckedChange: (Bo
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(StudioShapes.large)
             .background(scheme.surfaceContainer)
             .clickable(interactionSource = interaction, indication = null, onClick = { onCheckedChange(!checked) })
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1564,7 +1564,7 @@ private fun BgSwatch(label: String, selected: Boolean, swatch: Color?, onClick: 
     Column(
         modifier = Modifier
             .width(104.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(StudioShapes.large)
             .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -1610,7 +1610,7 @@ private fun FrameColorDot(label: String, hex: Long?, selected: Boolean, onClick:
     Column(
         modifier = Modifier
             .width(76.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(StudioShapes.large)
             .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -1684,7 +1684,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(StudioShapes.large)
                 .background(scheme.secondaryContainer)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1730,7 +1730,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(StudioShapes.large)
                 .background(scheme.surfaceContainer)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1753,7 +1753,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(StudioShapes.large)
                 .background(scheme.surfaceContainer)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),

@@ -714,10 +714,11 @@ private fun FloatingNavPill(
     var containerRect by remember { mutableStateOf(Rect.Zero) }
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
     val cell = bounds[selectedIndex]
-    val indW = 46.dp
-    val indH = 28.dp
-    val indWPx = with(density) { indW.toPx() }
-    val indHPx = with(density) { indH.toPx() }
+    // M3 Expressive liquid droplet: fill the measured destination cell, not a thin strip.
+    val indWPx = if (cell != null) (cell.width - with(density) { 6.dp.toPx() }).coerceAtLeast(with(density) { 32.dp.toPx() }) else with(density) { 52.dp.toPx() }
+    val indHPx = if (cell != null) (cell.height - with(density) { 6.dp.toPx() }).coerceAtLeast(with(density) { 24.dp.toPx() }) else with(density) { 34.dp.toPx() }
+    val indW = with(density) { indWPx.toDp() }
+    val indH = with(density) { indHPx.toDp() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // Physical left offset of the capsule centre; in RTL the TopEnd anchor is the physical
     // left edge, so subtract its base position from the translation.
@@ -770,7 +771,7 @@ private fun FloatingNavPill(
                 .onGloballyPositioned { containerRect = it.boundsInRoot() }
                 .liquidGlass(StudioShapes.full, elevation = 18.dp),
         ) {
-            // One liquid droplet, icon-sized (M3 active indicator) — never a full-cell slab.
+            // One liquid droplet that fills the whole destination cell (M3 Expressive).
             Box(
                 modifier = Modifier
                     .align(if (rtl) Alignment.TopEnd else Alignment.TopStart)
@@ -784,9 +785,9 @@ private fun FloatingNavPill(
                         scaleX = 1f + stretch
                         scaleY = 1f - stretch * 0.35f
                     }
-                    .clip(StudioShapes.full)
+                    .clip(StudioShapes.button)
                     .background(scheme.secondaryContainer.copy(alpha = 0.92f))
-                    .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.full),
+                    .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.button),
             )
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -905,9 +906,11 @@ private fun FloatingRail(
     var containerRect by remember { mutableStateOf(Rect.Zero) }
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
     val cell = bounds[selectedIndex]
-    val indW = 56.dp
-    val indH = 32.dp
-    val indHPx = with(density) { indH.toPx() }
+    // Liquid droplet fills the measured rail cell on large screens too.
+    val indWPx = if (cell != null) (cell.width - with(density) { 6.dp.toPx() }).coerceAtLeast(with(density) { 36.dp.toPx() }) else with(density) { 56.dp.toPx() }
+    val indHPx = if (cell != null) (cell.height - with(density) { 4.dp.toPx() }).coerceAtLeast(with(density) { 28.dp.toPx() }) else with(density) { 32.dp.toPx() }
+    val indW = with(density) { indWPx.toDp() }
+    val indH = with(density) { indHPx.toDp() }
     // Root coordinates stay glued to the selected cell even when the rail scrolls; no
     // double scroll subtraction, no RTL mirroring, no index math.
     val targetY = if (cell != null) cell.top - containerRect.top + (cell.height - indHPx) / 2f else 0f
@@ -940,7 +943,7 @@ private fun FloatingRail(
                 ),
         ) {
             Box {
-                // One spring-driven droplet, icon-sized, with a liquid stretch while it travels.
+                // One spring-driven droplet filling the whole rail cell, with a liquid stretch.
                 Box(
                     modifier = Modifier
                         .width(indW)

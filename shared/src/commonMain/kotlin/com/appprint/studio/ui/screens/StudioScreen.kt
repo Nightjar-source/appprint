@@ -96,6 +96,7 @@ import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.platform.PlatformBackHandler
 import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
+import com.appprint.studio.ui.theme.StudioShapes
 
 /**
  * The Studio — the canvas fills the screen; sections open as a side panel on
@@ -472,7 +473,7 @@ private fun SheetPageBar(
                         }
                     }
                 } else null,
-                shape = RoundedCornerShape(percent = 50),
+                shape = StudioShapes.button,
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = scheme.surfaceContainerHigh,
                     labelColor = scheme.onSurface,
@@ -504,7 +505,7 @@ private fun SheetPageBar(
         item(key = "arrange") {
             FilledTonalButton(
                 onClick = onArrange,
-                shape = RoundedCornerShape(percent = 50),
+                shape = StudioShapes.button,
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 modifier = Modifier.height(36.dp),
             ) {
@@ -518,7 +519,7 @@ private fun SheetPageBar(
         item(key = "reset-all") {
             FilledTonalButton(
                 onClick = onResetAll,
-                shape = RoundedCornerShape(percent = 50),
+                shape = StudioShapes.button,
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = scheme.tertiaryContainer,
                     contentColor = scheme.onTertiaryContainer,
@@ -558,7 +559,7 @@ private fun SwapPickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .pressScale(swapInteraction)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(StudioShapes.large)
                         .background(MaterialTheme.colorScheme.surfaceContainer)
                         .clickable(interactionSource = swapInteraction, indication = null) { onSwap(card.id) }
                         .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -597,7 +598,7 @@ private fun HtmlDialogButton(
         modifier = modifier
             .pressScale(interaction)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(percent = 50))
+            .clip(StudioShapes.button)
             .background(container)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 12.dp),
