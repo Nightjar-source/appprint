@@ -4,6 +4,7 @@ import com.appprint.studio.core.export.PrintGeometry
 import com.appprint.studio.core.model.ArrangeMode
 import com.appprint.studio.core.model.CardItem
 import com.appprint.studio.core.model.CropRect
+import com.appprint.studio.core.model.normalized
 import com.appprint.studio.core.model.SheetFrame
 import com.appprint.studio.core.model.SheetSettings
 import kotlin.math.abs
