@@ -49,14 +49,10 @@ fun Modifier.liquidGlass(
     val haze = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
     val style = HazeMaterials.ultraThin(container)
+    // No `.shadow`: a shadow (clip=false) paints outside the element and reads as a black
+    // bar / empty cover at the top edge, especially above transparent bars on wide/tablet/
+    // foldable screens. Strictly clipped glass with only a 1 dp ghost rim.
     return this
-        .shadow(
-            elevation = elevation,
-            shape = shape,
-            clip = false,
-            ambientColor = Color(0x24000000),
-            spotColor = Color(0x33000000),
-        )
         .clip(shape)
         .then(
             if (haze != null) {

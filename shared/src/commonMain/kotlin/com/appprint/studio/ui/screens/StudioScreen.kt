@@ -156,6 +156,7 @@ fun StudioScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .clipToBounds()
                     .padding(
                         top = Chrome.topReserve() + 12.dp,
                         // Animate the page strip's end inset together with the sheet, so the
