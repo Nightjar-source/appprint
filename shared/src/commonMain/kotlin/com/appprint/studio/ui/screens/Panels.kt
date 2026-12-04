@@ -158,14 +158,24 @@ private fun PanelScaffold(
     // Previously `topReserve + 6` put the floating window over «ورقة 1 / ورقة 2 / البداية من
     // جديد» (page bar at `topReserve + 12`), creating the «effect/cover above the toolbar»
     // when a settings window opens. Now it never overlaps the page bar.
-    val pageBarClearance = if (showRail) 12.dp + 36.dp + 8.dp else 0.dp
-    val panelTopInset = if (showRail) Chrome.topReserve() + pageBarClearance else 0.dp
+    // BOTH layouts must start BELOW the floating top bar + page strip («ورقة 1 / البداية
+    // من جديد» at `topReserve + 12`, 36 dp tall): the floating panel via its top inset, and
+    // the compact bottom drawer via its MAX height. The old `panelTopInset = 0` on compact
+    // let a tall drawer grow upward over the page bar and the top bar — the «solid color
+    // block above the toolbar» when a settings window opens. The window now never reaches
+    // the page strip on any screen class.
+    val pageBarClearance = 12.dp + 36.dp + 8.dp
+    val topBand = Chrome.topReserve() + pageBarClearance
+    val panelTopInset = if (showRail) topBand else 0.dp
     // Compact phones: offset the SCROLLING content above the floating nav pill instead of
     // reserving a fixed dark block. Background remains continuous.
     val bottomScrollInset = 16.dp
     val density = androidx.compose.ui.platform.LocalDensity.current
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
-    val maxPanelH = with(density) { windowInfo.containerSize.height.toDp() } - panelTopInset - 24.dp
+    val containerH = with(density) { windowInfo.containerSize.height.toDp() }
+    // Keep a live gap to the bottom chrome as well (16dp floating panel / full nav reserve).
+    val bottomBand = if (showRail) 16.dp else Chrome.bottomReserve()
+    val maxPanelH = containerH - topBand - bottomBand - 8.dp
     // Floating glass window: a real backdrop blur with a 10 % tonal tint and a 1 dp ghost
     // edge. No shadow, no opaque fill, no color block — the paper stays visible through it.
     val outer = StudioShapes.extraExtraLarge

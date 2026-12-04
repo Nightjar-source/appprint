@@ -113,6 +113,7 @@ import com.appprint.studio.ui.screens.StudioScreen
 import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
+import com.appprint.studio.ui.theme.ghostCapsule
 import com.appprint.studio.ui.theme.pressMorph
 import com.appprint.studio.ui.theme.TabatiTheme
 import dev.chrisbanes.haze.rememberHazeState
@@ -301,6 +302,9 @@ fun AppRoot(
                             size = 56.dp,
                             container = MaterialTheme.colorScheme.primary,
                             tint = MaterialTheme.colorScheme.onPrimary,
+                            // Standalone FAB over the canvas (not over an app bar): keep fill.
+                            solid = true,
+                            elevated = true,
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(24.dp))
                         }
@@ -465,7 +469,8 @@ private fun FloatingTopBar(
                         contentDescription = Str.zoom_fit,
                         size = 40.dp,
                         container = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.surfaceContainerLow,
-                        tint = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.onPrimary else scheme.onSurface,
+                        tint = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.onSurface,
+                        active = state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT,
                     ) {
                         Icon(Icons.Filled.FitScreen, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
@@ -617,7 +622,16 @@ private fun SurfaceChip(text: String) {
     }
 }
 
-/** Glass action circle — 40/44dp, elevated optional primary. */
+/**
+ * Glass action circle — 40/44dp.
+ *
+ * Title-bar/toolbar buttons are TRANSPARENT by default: no tonal fill and — critically —
+ * no outer `.shadow(…, clip = false)`. An unclipped shadow around a row of circles paints
+ * a merged dark slab ABOVE the app bars, which pixel diffs proved is exactly the «solid
+ * color block that appears over «ورقة 1» when a settings window opens». Definition comes
+ * from a 1 dp ghost rim instead. Standalone FABs (the add circle) pass `solid = true` to
+ * keep their tonal fill + elevation — they float over the canvas, not over the app bars.
+ */
 @Composable
 private fun CircleActionButton(
     onClick: () -> Unit,
@@ -626,6 +640,9 @@ private fun CircleActionButton(
     container: androidx.compose.ui.graphics.Color,
     tint: androidx.compose.ui.graphics.Color,
     elevated: Boolean = false,
+    solid: Boolean = false,
+    /** Toggled selection (e.g. «ملاءمة» FIT): a 18 % tonal hint, never a solid slab. */
+    active: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -636,27 +653,39 @@ private fun CircleActionButton(
         modifier = Modifier
             .size(size)
             .then(
-                if (elevated) {
-                    Modifier.shadow(10.dp, StudioShapes.full, clip = false)
-                } else {
-                    // design: 0 12px 30px -6px rgba(0,0,0,.22) + 0 3px 10px -2px rgba(0,0,0,.11)
-                    Modifier
-                        .shadow(18.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x38000000), spotColor = androidx.compose.ui.graphics.Color(0x38000000))
-                        .shadow(5.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x1C000000), spotColor = androidx.compose.ui.graphics.Color(0x1C000000))
+                when {
+                    solid && elevated -> Modifier.shadow(10.dp, StudioShapes.full, clip = false)
+                    solid ->
+                        // design: 0 12px 30px -6px rgba(0,0,0,.22) + 0 3px 10px -2px rgba(0,0,0,.11)
+                        Modifier
+                            .shadow(18.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x38000000), spotColor = androidx.compose.ui.graphics.Color(0x38000000))
+                            .shadow(5.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x1C000000), spotColor = androidx.compose.ui.graphics.Color(0x1C000000))
+                    // Transparent toolbar button: strictly clipped, zero outer shadow.
+                    else -> Modifier
                 },
             )
             .clip(StudioShapes.full)
-            // Tonal circles are real surfaces (they used to be fully transparent, which made
-            // the top bar look broken); the primary action keeps its solid brand fill.
             .background(
-                if (elevated || container == MaterialTheme.colorScheme.primary) animatedContainer
-                else animatedContainer.copy(alpha = 0.78f),
+                when {
+                    solid -> animatedContainer
+                    // Selection hint only — 18 % so it never reads as a solid block.
+                    active -> animatedContainer.copy(alpha = 0.18f)
+                    else -> androidx.compose.ui.graphics.Color.Transparent
+                },
             )
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                MaterialTheme.colorScheme.outlineVariant.copy(
+                    alpha = when {
+                        solid -> 0.35f
+                        active -> 0.70f
+                        else -> 0.45f
+                    },
+                ),
                 StudioShapes.full,
             )
+            // 1 dp ghost rim gives the transparent button its glass edge without any fill.
+            .then(if (solid) Modifier else Modifier.ghostCapsule())
             .pressMorph(interaction)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)

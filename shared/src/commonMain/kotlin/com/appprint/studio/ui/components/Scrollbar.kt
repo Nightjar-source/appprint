@@ -55,6 +55,17 @@ fun Modifier.overlayVerticalScrollbar(
         label = "scrollbarWidth",
     )
 
+    // Discoverability: the thumb used to start at 0 alpha, so a settings window that is
+    // opened but never scrolled showed NO scrollbar at all («الشريط التمرير لم يُطبق»).
+    // Every time this panel (re)composes — i.e. each time the window opens — the capsule
+    // blooms in and then settles back; `idleFloor` below keeps it permanently on screen.
+    val idleFloor = 0.40f
+    LaunchedEffect(Unit) {
+        ghost.snapTo(1f)
+        delay(900)
+        ghost.animateTo(0f, Motion.water())
+    }
+
     LaunchedEffect(Unit) {
         var hideJob: Job? = null
         var first = true
@@ -109,7 +120,9 @@ fun Modifier.overlayVerticalScrollbar(
             }
         }
         .drawBehind {
-            val alpha = ghost.value
+            // 40 % idle floor while scrollable: the rail is always discoverable, and the
+            // interaction bloom (1f) still takes over while scrolling or dragging.
+            val alpha = if (state.maxValue > 0) maxOf(ghost.value, idleFloor) else ghost.value
             if (alpha <= 0.001f || state.maxValue <= 0) return@drawBehind
             val viewport = size.height
             val content = state.maxValue + viewport
