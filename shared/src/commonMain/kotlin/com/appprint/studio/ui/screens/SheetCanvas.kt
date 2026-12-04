@@ -438,6 +438,7 @@ fun SheetCanvas(
             }
         }
     }
+}
 
 /** Millimetre ruler: one small number every 10 mm — like the HTML `ui-overlay` ruler. */@Composable
 private fun RulerBar(
