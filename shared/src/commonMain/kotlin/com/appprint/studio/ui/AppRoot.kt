@@ -568,15 +568,17 @@ private fun FloatingTopBar(
                 if (busy) {
                     // M3 Expressive morphing loading indicator (official replacement for the
                     // indeterminate spinner) — a shape that morphs while the PDF is built.
+                    // MUST be `primary`, not `onPrimary`: the button is now transparent, so a
+                    // white glyph/spinner on the light bar would be invisible.
                     androidx.compose.material3.LoadingIndicator(
-                        color = scheme.onPrimary,
+                        color = scheme.primary,
                         modifier = Modifier.size(16.dp),
                     )
                 } else {
                     Icon(
                         Icons.Filled.PictureAsPdf,
                         contentDescription = null,
-                        tint = scheme.onPrimary,
+                        tint = scheme.primary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
