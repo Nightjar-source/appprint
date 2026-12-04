@@ -154,9 +154,12 @@ private fun PanelScaffold(
 ) {
     val scheme = MaterialTheme.colorScheme
     val showRail = Chrome.railVisible()
-    // Medium+/expanded: the panel starts below the floating top bar. This gap is an
-    // offset, not an opaque band — the adaptive canvas stays visible behind it.
-    val panelTopInset = if (showRail) Chrome.topReserve() + 6.dp else 0.dp
+    // Medium+/expanded: the panel starts BELOW the page strip, not above it.
+    // Previously `topReserve + 6` put the floating window over «ورقة 1 / ورقة 2 / البداية من
+    // جديد» (page bar at `topReserve + 12`), creating the «effect/cover above the toolbar»
+    // when a settings window opens. Now it never overlaps the page bar.
+    val pageBarClearance = if (showRail) 12.dp + 36.dp + 8.dp else 0.dp
+    val panelTopInset = if (showRail) Chrome.topReserve() + pageBarClearance else 0.dp
     // Compact phones: offset the SCROLLING content above the floating nav pill instead of
     // reserving a fixed dark block. Background remains continuous.
     val bottomScrollInset = 16.dp
