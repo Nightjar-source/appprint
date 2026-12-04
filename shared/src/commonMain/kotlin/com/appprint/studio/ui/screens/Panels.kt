@@ -130,6 +130,7 @@ import com.appprint.studio.ui.components.PanelSliderRow
 import com.appprint.studio.ui.components.PanelToggleRow
 import com.appprint.studio.ui.components.fogEdges
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
+import com.appprint.studio.ui.components.panelGlass
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.theme.pressMorph
 import com.appprint.studio.ui.strings.Str
@@ -162,8 +163,8 @@ private fun PanelScaffold(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     val maxPanelH = with(density) { windowInfo.containerSize.height.toDp() } - panelTopInset - 24.dp
-    // Floating ghost window: content shows through from every edge. No fill, no blur, no
-    // color block — only a 1dp ghost rim keeps the boundary readable (title bar included).
+    // Floating glass window: a real backdrop blur with a 10 % tonal tint and a 1 dp ghost
+    // edge. No shadow, no opaque fill, no color block — the paper stays visible through it.
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
     Column(
@@ -174,9 +175,7 @@ private fun PanelScaffold(
             .animateContentSize(animationSpec = Motion.waterSize())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = panelTopInset)
-            .clip(outer)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), outer)
-            .ghostRim(48.dp),
+            .panelGlass(outer, rimRadius = 48.dp),
     ) {
         // Pinned header — the title stays put while settings scroll underneath.
         Row(
@@ -194,13 +193,10 @@ private fun PanelScaffold(
             )
             if (state.cards.isNotEmpty()) {
                 val arrangeInteraction = remember { MutableInteractionSource() }
-                androidx.compose.material3.FilledTonalButton(
+                // Text buttons: no container at all, so the title bar stays fully clear.
+                TextButton(
                     onClick = viewModel::arrangeSmart,
                     interactionSource = arrangeInteraction,
-                    colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
-                        containerColor = scheme.surfaceContainerLow.copy(alpha = 0f),
-                        contentColor = scheme.primary,
-                    ),
                     shape = StudioShapes.button,
                     modifier = Modifier.height(40.dp).pressMorph(arrangeInteraction),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
@@ -213,13 +209,9 @@ private fun PanelScaffold(
             trailing?.invoke()
             Spacer6()
             val doneInteraction = remember { MutableInteractionSource() }
-            androidx.compose.material3.Button(
+            TextButton(
                 onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.SHEET) },
                 interactionSource = doneInteraction,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = scheme.surfaceContainerLow.copy(alpha = 0f),
-                    contentColor = scheme.primary,
-                ),
                 shape = StudioShapes.button,
                 modifier = Modifier.height(40.dp).pressMorph(doneInteraction),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
@@ -1174,7 +1166,10 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     PanelSectionHeader(Str.manual_crop)
     Text(Str.manual_crop_hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth().clip(StudioShapes.large).background(scheme.surfaceContainerLow),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(StudioShapes.large)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.30f), StudioShapes.large),
     ) {
         val w = maxWidth
         val h = w / ratio.coerceIn(0.4f, 2.5f)
@@ -1301,6 +1296,9 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
     }
     val imageCount = state.cards.count { it.imageUri != null }
     var manualCropOpen by remember { mutableStateOf(false) }
+    // Crop is a mode, not a permanent block: it appears only after tapping «قص يدوي» and
+    // closes when the target card changes, so its preview is never shown unbidden.
+    LaunchedEffect(selectedId) { manualCropOpen = false }
 
     PanelScaffold(title = Str.section_enhance, state = state, viewModel = viewModel) {
         if (state.cards.size > 1) {

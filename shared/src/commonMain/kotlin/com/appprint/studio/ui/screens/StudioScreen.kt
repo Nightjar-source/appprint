@@ -22,6 +22,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -125,6 +126,15 @@ fun StudioScreen(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     Box(modifier = Modifier.fillMaxSize()) {
+        val floatingPanelWidth = if (isExpanded) 410.dp else 370.dp
+        val panelOpen = showRail && state.section != StudioSection.SHEET
+        // While the window floats, the sheet slides to the opposite side and shrinks just
+        // enough to stay fully visible — a live preview beside the settings, not behind them.
+        val previewInset by animateDpAsState(
+            targetValue = if (panelOpen) floatingPanelWidth else 0.dp,
+            animationSpec = Motion.waterDp(),
+            label = "settingsPreviewInset",
+        )
         // True edge-to-edge: the paper canvas fills the entire screen (no reserved band).
         // The floating bars are 100% transparent glass with no color blocks, so the sheet
         // legitimately extends to every screen edge underneath them — exactly like the HTML.
@@ -134,11 +144,11 @@ fun StudioScreen(
             state = state,
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize(),
+            previewInset = previewInset,
             onPickGallery = onPickGallery,
             onCaptureCamera = onCaptureCamera,
             onAddDemoCards = viewModel::addSamples,
         )
-        val floatingPanelWidth = if (isExpanded) 410.dp else 370.dp
         if (state.cards.isNotEmpty()) {
             // Floating page strip — clears the rail on the start side and the floating
             // panel on the end side, while remaining fully transparent itself.
@@ -164,7 +174,7 @@ fun StudioScreen(
 
         // ----------------------------------------- floating side panel (medium+ / foldable)
         AnimatedVisibility(
-            visible = showRail && state.section != StudioSection.SHEET,
+            visible = panelOpen,
             // Official M3 Expressive tokens: spatial springs for slide/scale,
             // effects springs for fade — centered on the system motion scheme.
             // The settings window now truly emerges from the screen edge, like a sheet of

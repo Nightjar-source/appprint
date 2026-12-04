@@ -43,7 +43,9 @@ fun Modifier.overlayVerticalScrollbar(
     width: Dp = 4.dp,
 ): Modifier {
     val scheme = MaterialTheme.colorScheme
-    val thumbBrush = Brush.verticalGradient(listOf(scheme.primary, scheme.secondary))
+    // Brand green gradient (primary → primaryContainer). The old primary → secondary blend
+    // read as a grey slab in the light scheme; this one is unmistakably the app accent.
+    val thumbBrush = Brush.verticalGradient(listOf(scheme.primary, scheme.primaryContainer))
     val ghost = remember { Animatable(0f) }
     var active by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -119,7 +121,7 @@ fun Modifier.overlayVerticalScrollbar(
             val y = (state.value.toFloat() / state.maxValue.toFloat()) * (viewport - thumbH)
             // 1dp ghost track keeps the edge reading as a real rail without a gray slab.
             drawRoundRect(
-                color = scheme.onSurface.copy(alpha = 0.10f * alpha),
+                color = scheme.primary.copy(alpha = 0.10f * alpha),
                 topLeft = Offset(x + barWpx / 2f - 0.5.dp.toPx(), 3.dp.toPx()),
                 size = Size(1.dp.toPx(), (viewport - 6.dp.toPx()).coerceAtLeast(1f)),
                 cornerRadius = CornerRadius(0.5.dp.toPx()),

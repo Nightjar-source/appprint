@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import com.appprint.studio.ui.theme.StudioShapes
@@ -74,5 +75,42 @@ fun Modifier.liquidGlass(
             shape,
         )
         .border(1.dp, scheme.outlineVariant.copy(alpha = 0.30f), shape)
+        .then(if (rimRadius > 0.dp) Modifier.ghostRim(rimRadius) else Modifier.ghostCapsule())
+}
+
+/**
+ * Settings-window glass: exactly the requested recipe — a **10 % tonal tint** over a real
+ * **backdrop blur**, with a **1 dp ghost edge** and no shadow and no opaque fill.
+ *
+ * A plain 10 % alpha layer alone would read as a washed-out color block; the Haze blur
+ * diffuses the paper, cards and canvas behind the window so it floats instead of covering
+ * them. The tint is only 10 %, so the sheet stays visible through the window.
+ */
+@Composable
+fun Modifier.panelGlass(
+    shape: Shape = StudioShapes.extraExtraLarge,
+    tint: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    tintAlpha: Float = 0.10f,
+    rimRadius: Dp = 0.dp,
+): Modifier {
+    val haze = LocalLiquidGlass.current
+    val scheme = MaterialTheme.colorScheme
+    val glassTint = tint.copy(alpha = tintAlpha)
+    val style = HazeBlurStyle {
+        blurRadius(26.dp)
+        backgroundColor(glassTint)
+        noiseFactor(0f)
+    }
+    return this
+        .clip(shape)
+        .then(
+            if (haze != null) {
+                Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style)
+            } else {
+                // Screenshot hosts and previews without an AGSL/Haze source: same 10 % tint.
+                Modifier.background(glassTint, shape)
+            },
+        )
+        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.50f), shape)
         .then(if (rimRadius > 0.dp) Modifier.ghostRim(rimRadius) else Modifier.ghostCapsule())
 }

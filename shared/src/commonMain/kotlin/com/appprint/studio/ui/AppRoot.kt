@@ -115,7 +115,6 @@ import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.pressMorph
 import com.appprint.studio.ui.theme.TabatiTheme
-import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -231,11 +230,7 @@ fun AppRoot(
                     if (show != null) show(action) else action()
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (glassEnabled) Modifier.hazeSource(hazeState) else Modifier),
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 StudioScreen(
                     viewModel = viewModel,
                     onImportMenu = { importMenuOpen = true },

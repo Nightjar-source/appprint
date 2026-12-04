@@ -38,6 +38,9 @@ object Motion {
      */
     fun water(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.84f, stiffness = 760f)
 
+    /** Same water spring for Dp-driven geometry (paper preview shift, insets). */
+    fun waterDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = 0.84f, stiffness = 760f)
+
     /** Navigation droplet glide — light and snappy (≈200 ms), not heavy or bouncy. */
     fun navIndicator(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.74f, stiffness = 900f)
 

@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,12 +76,14 @@ import com.appprint.studio.ui.TabatiUiState
 import com.appprint.studio.ui.TabatiViewModel
 import com.appprint.studio.ui.ZoomMode
 import com.appprint.studio.ui.components.Chrome
+import com.appprint.studio.ui.components.LocalLiquidGlass
 import com.appprint.studio.ui.components.liquidGlass
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.pressMorph
+import dev.chrisbanes.haze.hazeSource
 
 /** Compose dp per millimetre (96 dp/inch). */
 private const val DP_PER_MM = 3.7795276f
@@ -97,12 +100,19 @@ fun SheetCanvas(
     state: TabatiUiState,
     viewModel: TabatiViewModel,
     modifier: Modifier = Modifier,
+    /**
+     * Horizontal space (panel side) the sheet must not cover while a settings window is
+     * floating on a large screen. The paper shifts and shrinks into the remaining area so it
+     * stays fully previewable next to the window instead of hiding behind it.
+     */
+    previewInset: Dp = 0.dp,
     onPickGallery: () -> Unit = {},
     onCaptureCamera: () -> Unit = {},
     onAddDemoCards: () -> Unit = {},
 ) {
     val settings = state.settings
     val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val paperWdp = settings.sheetWidthMm * DP_PER_MM
     val paperHdp = settings.sheetHeightMm * DP_PER_MM
     // design: ruler strip 20px + 4px gap — the paper starts at 24px
@@ -111,17 +121,23 @@ fun SheetCanvas(
     val contentH = paperHdp + rulerTotalDp
 
     val compactChrome = !Chrome.railVisible()
-    val contentTopPad = Chrome.topReserve() + 46.dp
+    // Top band: floating top bar + page strip, then the paper-size pill, then the sheet.
+    // Reserving this band is what makes the pill sit *above the paper* instead of on top of
+    // it (or under the pointer/rail indicator).
+    val contentTopPad = Chrome.topReserve() + 92.dp
     val contentBottomPad = if (compactChrome) Chrome.bottomReserve() else 16.dp
 
     // Adaptive canvas: follows the active Material 3 scheme (dynamic color in Auto mode),
     // so the background harmonises with the wallpaper instead of a fixed brand slab.
     val canvasColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    // Only the canvas is the Haze source. The floating windows and the paper-size chip are
+    // drawn outside it, so their blur samples the paper instead of recursively blurring
+    // themselves (the old full-screen source produced a grey block behind the window).
+    val hazeSourceState = LocalLiquidGlass.current
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(
             modifier = modifier
-                .background(canvasColor)
                 .clipToBounds()
                 .pointerInput(Unit) {
                     detectTapGestures(
@@ -184,10 +200,15 @@ fun SheetCanvas(
                     }
                 },
         ) {
+            // A panel that covers half the display must not squeeze the sheet to a stamp:
+            // cap the preview reserve, but keep the paper clearly on the window's opposite side.
+            val previewW = minOf(previewInset, maxWidth * 0.45f)
+            val previewShiftX = if (rtl) previewW * 0.5f else previewW * -0.5f
             // Fit the complete physical sheet (paper + ruler) into the SAFE viewport. The
             // top/bottom reserves keep it clear of the status bar, camera cutout, navigation
             // bar and the floating chrome on phones, tablets and unfolded foldables.
-            val availW = (maxWidth.value - Chrome.EdgeInset.value * 2f).coerceAtLeast(150f)
+            val availW = (maxWidth.value - Chrome.EdgeInset.value * 2f - previewW.value)
+                .coerceAtLeast(150f)
             val availH = (maxHeight.value - contentTopPad.value - contentBottomPad.value - 8f).coerceAtLeast(170f)
             val fitScale = minOf(
                 availW / contentW,
@@ -198,11 +219,27 @@ fun SheetCanvas(
             // Zoom settles with a spring instead of snapping — no hard/harsh motion.
             val zoom by animateFloatAsState(targetValue = targetZoom, animationSpec = Motion.default())
 
+            // The paper-size pill FOLLOWS the sheet: its Y is derived from the real paper top
+            // (after zoom) inside the padded viewport, then clamped below the floating top bar
+            // band so it can never run off-screen or sit under the chrome/nav indicator.
+            val innerH = (maxHeight.value - contentTopPad.value - contentBottomPad.value)
+                .coerceAtLeast(120f)
+            val paperTopAbs = contentTopPad.value + (innerH - contentH * zoom) / 2f + rulerTotalDp * zoom
+            val chipMinY = Chrome.topReserve().value + 54f
+            val chipY = (paperTopAbs - 40f)
+                .coerceIn(chipMinY, (maxHeight.value - 40f).coerceAtLeast(chipMinY))
+
             // DESIGN RULE: the sheet is a physical object. It is NEVER panned by a one-finger
             // drag and can never slide off-screen. It stays centered in the safe area at every
             // size and zoom; pinch/double-tap only change scale. This removes the old scroll
             // trap where the paper could be dragged to the left edge and never return.
             // HTML: canvas is flat md-canvas — no dot grid, no pattern.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (hazeSourceState != null) Modifier.hazeSource(hazeSourceState) else Modifier)
+                    .background(canvasColor),
+            ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -219,6 +256,7 @@ fun SheetCanvas(
                     // clamped to the parent's bounds and halve the sheet.
                     Box(
                         modifier = Modifier
+                            .offset(x = previewShiftX)
                             .requiredSize(contentW.dp, contentH.dp)
                             .graphicsLayer {
                                 scaleX = zoom
@@ -360,43 +398,43 @@ fun SheetCanvas(
                         }
                     }
 
-                    // ------------------------------------------------ official paper size
-                    // Anchored to the sheet itself: the selector floats just above the paper
-                    // (never at the cursor or tucked under the floating chrome), so it stays
-                    // where the eye already is while choosing a size.
-                    val paperInteraction = remember { MutableInteractionSource() }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .offset(y = -((contentH * zoom) / 2f).dp - 26.dp)
-                            .height(32.dp)
-                            .liquidGlass(StudioShapes.button, elevation = 10.dp)
-                            .pressMorph(paperInteraction)
-                            .clickable(
-                                interactionSource = paperInteraction,
-                                indication = null,
-                                onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.PAPER) },
-                            )
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = Str.paper_size
-                            }
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Text(
-                                "${Str.paper_size}: ${settings.sheetWidthMm.toInt()}×${settings.sheetHeightMm.toInt()}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                            )
-                        }
+            }
+            // ------------------------------------------------ official paper size
+            // Sits in the reserved band between the floating top bar and the paper (the sheet
+            // is fitted below it), so it is always visibly ABOVE the paper — never under the
+            // pointer, the rail indicator or the settings window.
+            val paperInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(x = previewShiftX, y = chipY.dp)
+                    .height(32.dp)
+                    .liquidGlass(StudioShapes.button, elevation = 10.dp)
+                    .pressMorph(paperInteraction)
+                    .clickable(
+                        interactionSource = paperInteraction,
+                        indication = null,
+                        onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.PAPER) },
+                    )
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = Str.paper_size
                     }
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text(
+                        "${Str.paper_size}: ${settings.sheetWidthMm.toInt()}×${settings.sheetHeightMm.toInt()}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
