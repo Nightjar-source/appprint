@@ -158,7 +158,9 @@ fun StudioScreen(
                     .fillMaxWidth()
                     .padding(
                         top = Chrome.topReserve() + 12.dp,
-                        end = if (showRail && state.section != StudioSection.SHEET) floatingPanelWidth else 0.dp,
+                        // Animate the page strip's end inset together with the sheet, so the
+                        // whole top area slides aside in sync with the settings window.
+                        end = previewInset,
                     ),
             ) {
                 SheetPageBar(

@@ -60,7 +60,11 @@ fun Modifier.liquidGlass(
         .clip(shape)
         .then(
             if (haze != null) {
-                Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style)
+                // expandLayerBounds=false: never paint blur outside the element. The default
+                // `true` expanded the layer above/around the glass, producing a **1px/empty
+                // colored cover at the top edge**, a black bar, and haze transparency leaking
+                // from below/sides on large/wide/tablet/foldable screens. Strictly clipped.
+                Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style, expandLayerBounds = false)
             } else {
                 // Defensive fallback (preview/tests without a source): still translucent.
                 Modifier.background(container.copy(alpha = 0.80f), shape)
@@ -105,7 +109,7 @@ fun Modifier.panelGlass(
         .clip(shape)
         .then(
             if (haze != null) {
-                Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style)
+                Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style, expandLayerBounds = false)
             } else {
                 // Screenshot hosts and previews without an AGSL/Haze source: same 10 % tint.
                 Modifier.background(glassTint, shape)
