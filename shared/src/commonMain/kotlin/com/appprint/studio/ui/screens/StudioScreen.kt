@@ -150,19 +150,20 @@ fun StudioScreen(
             onAddDemoCards = viewModel::addSamples,
         )
         if (state.cards.isNotEmpty()) {
-            // Floating page strip — clears the rail on the start side and the floating
-            // panel on the end side, while remaining fully transparent itself.
+            // Floating page strip — clears the rail on the start side, remaining fully
+            // transparent itself. It must stay FULL WIDTH when a settings window opens:
+            // the window is docked BELOW this strip (PanelScaffold caps its top at
+            // `topReserve + 12 + 36 + 8`), so shrinking the strip by the panel width only
+            // removed usable width and clipped its pills — on medium screens the content
+            // no longer fit, `clipToBounds` cut the last pill mid-way and the leftover
+            // fragment («البدء من جديد» / «ترتيب ذكي») read as a solid color block over
+            // the toolbar. No inset, no clipping.
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .clipToBounds()
-                    .padding(
-                        top = Chrome.topReserve() + 12.dp,
-                        // Animate the page strip's end inset together with the sheet, so the
-                        // whole top area slides aside in sync with the settings window.
-                        end = previewInset,
-                    ),
+                    .padding(top = Chrome.topReserve() + 12.dp),
             ) {
                 SheetPageBar(
                     state = state,
