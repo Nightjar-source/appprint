@@ -22,8 +22,8 @@ android {
         applicationId = "com.appprint.studio"
         minSdk = 26
         targetSdk = 37
-        versionCode = 131
-        versionName = "2.1.104"
+        versionCode = 132
+        versionName = "2.1.105"
         resourceConfigurations += listOf("ar", "en")
     }
 
@@ -84,3 +84,4 @@ dependencies {
     // AdMob (Android-only) — monetization via Google Mobile Ads SDK; TEST ad unit ids until the real units are issued.
     implementation(libs.play.services.ads)
 }
+

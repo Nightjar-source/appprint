@@ -1,4 +1,4 @@
-﻿@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.appprint.studio.ui.screens
 
@@ -111,6 +111,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.appprint.studio.generated.resources.Res
+import com.appprint.studio.generated.resources.developer_karber
 import org.jetbrains.compose.resources.painterResource
 import com.appprint.studio.core.arrange.SheetArranger
 import com.appprint.studio.core.platform.rememberCardBitmap
