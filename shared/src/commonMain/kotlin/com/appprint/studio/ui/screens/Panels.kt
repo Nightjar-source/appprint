@@ -71,6 +71,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -106,8 +107,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.appprint.studio.generated.resources.Res
+import org.jetbrains.compose.resources.painterResource
 import com.appprint.studio.core.arrange.SheetArranger
 import com.appprint.studio.core.platform.rememberCardBitmap
 import com.appprint.studio.core.model.ArrangeMode
@@ -1925,8 +1929,82 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             Text(Str.checklist_2, style = MaterialTheme.typography.bodySmall, color = scheme.onSurface)
             Text(Str.checklist_3, style = MaterialTheme.typography.bodySmall, color = scheme.onSurface)
         }
+
+        // ---------------- developer card — elegant colored, at the end of the guide
+        // Fully responsive (fillMaxWidth, weight, wrapping — no fixed widths); every color
+        // comes from MaterialTheme.colorScheme roles so it reads correctly in dark + light.
+        val uriHandler = LocalUriHandler.current
+        val accentOn = scheme.onPrimaryContainer
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, top = 4.dp)
+                .clip(StudioShapes.extraExtraLarge)
+                .background(scheme.primaryContainer)
+                .border(1.dp, scheme.primary.copy(alpha = 0.35f), StudioShapes.extraExtraLarge)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(48.dp).clip(CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.developer_karber),
+                        contentDescription = Str.developer_name,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = Str.developer_title,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accentOn.copy(alpha = 0.72f),
+                    )
+                    Text(
+                        text = Str.developer_name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        color = accentOn,
+                    )
+                    Text(
+                        text = Str.developer_role,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = accentOn.copy(alpha = 0.78f),
+                    )
+                }
+            }
+            Button(
+                onClick = { try { uriHandler.openUri(DEV_GITHUB_URL) } catch (_: Throwable) {} },
+                shape = StudioShapes.full,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            ) {
+                Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(Str.developer_github, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = Str.developer_github_short,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.82f),
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
+
+private const val DEV_GITHUB_URL = "https://github.com/Nightjar-source"
 
 @Composable
 private fun GuideLabelValue(label: String, value: String) {

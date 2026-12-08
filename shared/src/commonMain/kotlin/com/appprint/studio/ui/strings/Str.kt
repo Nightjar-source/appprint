@@ -179,6 +179,13 @@ object Str {
     const val checklist_2 = "✓ الصورة واضحة، غير مائلة ولا مقصوصة"
     const val checklist_3 = "✓ الطابعة على 100% وورق A4 عادي أو مقوّى"
 
+    // ---------------- المطوّر
+    const val developer_title = "المطوّر"
+    const val developer_name = "KarBer"
+    const val developer_role = "مطور التطبيق"
+    const val developer_github = "GitHub — للتواصل"
+    const val developer_github_short = "github.com/Nightjar-source"
+
     // ---------------- المشاركة والتصدير
     const val share_title = "تصدير ومشاركة وطباعة"
     const val share_direct_print = "طباعة مباشرة عبر الطابعة"
