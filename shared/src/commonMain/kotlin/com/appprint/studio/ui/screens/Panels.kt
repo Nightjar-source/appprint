@@ -1938,7 +1938,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, top = 4.dp)
+                .padding(start = 14.dp, end = 14.dp, top = 4.dp)
                 .clip(StudioShapes.extraExtraLarge)
                 .background(scheme.primaryContainer)
                 .border(1.dp, scheme.primary.copy(alpha = 0.35f), StudioShapes.extraExtraLarge)
@@ -2037,3 +2037,4 @@ private fun GuideBullet(text: String) {
         )
     }
 }
+
