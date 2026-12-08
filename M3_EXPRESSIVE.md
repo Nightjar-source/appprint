@@ -47,3 +47,10 @@
 ## الطباعة 1:1
 
 `HtmlExport` + `PrintGeometry` + `object-fit:cover` + `@page` تعمل على Android وWindows وPWA. اختبارات `InvariantsTest` و`PrintExportTest` في `jvmTest` تضمن بلا تشويه/قص/تداخل.
+## بطاقة المطوّر (GuidePanel)
+
+- في نهاية صفحة الدليل بطاقة ملوّنة أنيقة متجاوبة (متكيفة مع الوضع المظلم والفاتح): صورة المطوّر (`developer_karber`)، الاسم **KarBer**، الدور «مطور التطبيق»، وزر **GitHub — للتواصل** → `https://github.com/Nightjar-source`.
+- كل الألوان من أدوار `MaterialTheme.colorScheme` (`primaryContainer`/`onPrimaryContainer`/`primary`/`onPrimary` + `outlineVariant`)؛ لا ألوان صلبة؛ لا عرض/ارتفاع ثابت؛ `fillMaxWidth` + `weight` + `heightIn`. الشكل `StudioShapes.extraExtraLarge` + `StudioShapes.full`. الفتح الخارجي عبر `LocalUriHandler`.
+- **KMP resource:** صورة `shared/src/commonMain/composeResources/drawable/developer_karber.png`. الوصول يحتاج `import com.appprint.studio.generated.resources.Res` **و** `import com.appprint.studio.generated.resources.developer_karber` (extension مولَّدة) ثم `painterResource(Res.drawable.developer_karber)`. محتوى إضافي في `PanelScaffold` داخل المنطقة القابلة للتمرير؛ `overlayVerticalScrollbar` يغطي الطول.
+- **M3 Expressive (مُتحقَّق، 2026-12-08):** `org.jetbrains.compose.material3:material3` **1.13.0** (klibs.io latest+stable; appprint `material3Expressive=1.13.0`); `androidx.compose.material3:material3` **1.5.0** stable (appprint `material3Android=1.5.0`, BOM `composeBom=2026.11.01`; klibs `1.6.0-alpha02` latest); `composeMultiplatform=1.13.0`. `androidx.compose.material3.ExperimentalMaterial3Api` + `androidx.compose.material3.ExperimentalMaterial3ExpressiveApi` موجودتان في jars ومستخدمتان بـ`@OptIn`. CI v2.1.105: compile + `Screenshot` + رندر + PWA `tabati-v2.1.105`.
+- المصدر: شاشة «حول التطبيق» في `C:\Users\kar\StudioProjects\22222\caliq5` (`AboutScreen.kt`, `app-info.json`, `AppVersion`, `developer_karber.png`, GitHub org `Nightjar-source`, تلغرام `@iraqitrb`/`@bookiraqi`/`@Bookiraqbot`).
