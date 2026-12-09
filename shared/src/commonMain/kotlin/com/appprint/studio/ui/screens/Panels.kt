@@ -110,6 +110,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.appprint.studio.generated.resources.Res
 import com.appprint.studio.generated.resources.developer_karber
 import org.jetbrains.compose.resources.painterResource
@@ -629,19 +630,24 @@ private fun PaperSizeChip(preset: PaperPreset, sub: String, selected: Boolean, o
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(26.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(if (selected) scheme.onPrimary.copy(alpha = 0.18f) else scheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (selected) scheme.onPrimary else scheme.primary,
-                modifier = Modifier.size(15.dp),
-            )
+        // Icon + check badge sit in an UNCLIPPED wrapper. Previously `.clip(...)` on the
+        // icon itself cut off the selected `✓` at the block's edge / pushed it under;
+        // the check must render ABOVE the block, proud of its top-end corner.
+        Box(modifier = Modifier.size(26.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (selected) scheme.onPrimary.copy(alpha = 0.18f) else scheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (selected) scheme.onPrimary else scheme.primary,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
             if (selected) {
                 Box(
                     modifier = Modifier
@@ -649,7 +655,8 @@ private fun PaperSizeChip(preset: PaperPreset, sub: String, selected: Boolean, o
                         .offset(x = 3.dp, y = (-3).dp)
                         .size(13.dp)
                         .clip(StudioShapes.full)
-                        .background(scheme.onPrimary),
+                        .background(scheme.onPrimary)
+                        .zIndex(1f),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Filled.Check, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(9.dp))

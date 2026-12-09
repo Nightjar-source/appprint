@@ -107,6 +107,7 @@ import com.appprint.studio.ui.components.LocalLiquidGlass
 import com.appprint.studio.ui.components.liquidGlass
 import com.appprint.studio.ui.components.ShareSheet
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
+import com.appprint.studio.ui.components.fogEdges
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.platform.PlatformBackHandler
 import com.appprint.studio.ui.screens.StudioScreen
@@ -988,7 +989,13 @@ private fun FloatingRail(
                         .align(Alignment.TopCenter),
                 )
                 Column(
-                    modifier = Modifier.verticalScroll(railScroll),
+                    modifier = Modifier
+                        .verticalScroll(railScroll)
+                        .overlayVerticalScrollbar(railScroll)
+                        .fogEdges(
+                            state = railScroll,
+                            color = scheme.surfaceContainerLow.copy(alpha = 0.06f),
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
