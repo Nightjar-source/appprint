@@ -1,6 +1,9 @@
-package com.appprint.studio.ui.screens
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
 
-import com.appprint.studio.core.text.fmt
+package com.appprint.studio.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -9,8 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -40,9 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,28 +58,21 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.appprint.studio.core.model.AppTheme
 import com.appprint.studio.ui.TabatiUiState
 import com.appprint.studio.ui.TabatiViewModel
 import com.appprint.studio.ui.ZoomMode
 import com.appprint.studio.ui.components.Chrome
 import com.appprint.studio.ui.components.LocalLiquidGlass
-import com.appprint.studio.ui.components.liquidGlass
 import com.appprint.studio.ui.components.pressScale
-import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
-import com.appprint.studio.ui.theme.pressMorph
+import com.appprint.studio.ui.theme.contrastingTextColor
 import dev.chrisbanes.haze.hazeSource
 
 /** Compose dp per millimetre (96 dp/inch). */
@@ -121,10 +111,9 @@ fun SheetCanvas(
     val contentH = paperHdp + rulerTotalDp
 
     val compactChrome = !Chrome.railVisible()
-    // Top band: floating top bar + page strip, then the paper-size pill, then the sheet.
-    // Reserving this band is what makes the pill sit *above the paper* instead of on top of
-    // it (or under the pointer/rail indicator).
-    val contentTopPad = Chrome.topReserve() + 92.dp
+    // Top band: floating top bar + page strip only. The old paper-size pill is gone — the size
+    // lives in «الورقة والضبط», and nothing may float over the preview that is not printed.
+    val contentTopPad = Chrome.topReserve() + 56.dp
     val contentBottomPad = if (compactChrome) Chrome.bottomReserve() else 16.dp
 
     // Adaptive canvas: follows the active Material 3 scheme (dynamic color in Auto mode),
@@ -218,16 +207,6 @@ fun SheetCanvas(
             val targetZoom = if (state.zoomMode == ZoomMode.FIT) fitScale else fitScale * (state.manualZoomPercent / 100f)
             // Zoom settles with a spring instead of snapping — no hard/harsh motion.
             val zoom by animateFloatAsState(targetValue = targetZoom, animationSpec = Motion.default())
-
-            // The paper-size pill FOLLOWS the sheet: its Y is derived from the real paper top
-            // (after zoom) inside the padded viewport, then clamped below the floating top bar
-            // band so it can never run off-screen or sit under the chrome/nav indicator.
-            val innerH = (maxHeight.value - contentTopPad.value - contentBottomPad.value)
-                .coerceAtLeast(120f)
-            val paperTopAbs = contentTopPad.value + (innerH - contentH * zoom) / 2f + rulerTotalDp * zoom
-            val chipMinY = Chrome.topReserve().value + 54f
-            val chipY = (paperTopAbs - 40f)
-                .coerceIn(chipMinY, (maxHeight.value - 40f).coerceAtLeast(chipMinY))
 
             // DESIGN RULE: the sheet is a physical object. It is NEVER panned by a one-finger
             // drag and can never slide off-screen. It stays centered in the safe area at every
@@ -335,19 +314,6 @@ fun SheetCanvas(
                                         )
                                     }
                                 }
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    drawRect(
-                                        color = Color(0x14000000),
-                                        style = Stroke(width = 1.dp.toPx()),
-                                    )
-                                }
-                                Text(
-                                    text = "${settings.presetKey} • ${formatCaptionDim(settings.sheetWidthMm)} × ${formatCaptionDim(settings.sheetHeightMm)} mm",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Black.copy(alpha = 0.4f),
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 10.dp),
-                                )
                                 if (state.cards.isEmpty()) {
                                     EmptyPaperMessage(
                                         modifier = Modifier.fillMaxSize(),
@@ -398,43 +364,6 @@ fun SheetCanvas(
                         }
                     }
 
-            }
-            // ------------------------------------------------ official paper size
-            // Sits in the reserved band between the floating top bar and the paper (the sheet
-            // is fitted below it), so it is always visibly ABOVE the paper — never under the
-            // pointer, the rail indicator or the settings window.
-            val paperInteraction = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(x = previewShiftX, y = chipY.dp)
-                    .height(32.dp)
-                    .liquidGlass(StudioShapes.button, elevation = 10.dp)
-                    .pressMorph(paperInteraction)
-                    .clickable(
-                        interactionSource = paperInteraction,
-                        indication = null,
-                        onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.PAPER) },
-                    )
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = Str.paper_size
-                    }
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Text(
-                        "${Str.paper_size}: ${settings.sheetWidthMm.toInt()}×${settings.sheetHeightMm.toInt()}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                    )
-                }
             }
         }
     }
@@ -491,9 +420,6 @@ private fun sheetBackgroundColor(settings: com.appprint.studio.core.model.SheetS
         com.appprint.studio.core.model.SheetBackground.TRANSPARENT -> Color(0xFFFFFFFF)
     }
 
-private fun formatCaptionDim(v: Float): String =
-    "%.1f".fmt(v).trimEnd('0').trimEnd('.')
-
 /** Design: the empty sheet state lives inside the paper — mint icon, caption, actions, demo link. */
 @Composable
 private fun EmptyPaperMessage(
@@ -536,8 +462,11 @@ private fun EmptyPaperMessage(
                 // M3 Expressive filled action — the sheet's primary empty-state affordance.
                 Button(
                     onClick = onPickGallery,
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(containerColor = sheetGreen, contentColor = Color.White),
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = sheetGreen,
+                        contentColor = contrastingTextColor(sheetGreen),
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f),
                 ) {
@@ -548,10 +477,10 @@ private fun EmptyPaperMessage(
                 // M3 outlined secondary action.
                 OutlinedButton(
                     onClick = onCaptureCamera,
-                    shape = RoundedCornerShape(percent = 50),
+                    shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.White,
-                        contentColor = Color(0xFF262626),
+                        contentColor = contrastingTextColor(Color.White),
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f),

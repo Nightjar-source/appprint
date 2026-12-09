@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.appprint.studio.ui.theme.contrastingTextColor
 
 /** Panel section header — small caps label with optional trailing action. */
 @Composable
@@ -101,8 +102,8 @@ fun PanelSliderRow(
             state = sliderState,
             onValueChange = onValueChange,
             colors = androidx.compose.material3.SliderDefaults.colors(
-                thumbColor = androidx.compose.ui.graphics.Color(0xFF006C47),
-                activeTrackColor = androidx.compose.ui.graphics.Color(0xFF006C47),
+                thumbColor = scheme.primary,
+                activeTrackColor = scheme.primary,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -223,11 +224,12 @@ fun PanelChoiceChip(
     val interaction = remember { MutableInteractionSource() }
     val selectedBg = if (accent) scheme.secondaryContainer else scheme.primary
     val selectedFg = if (accent) scheme.onSecondaryContainer else scheme.onPrimary
+    val container = if (selected) selectedBg else scheme.surfaceContainerHigh
     Row(
         modifier = modifier
             .pressScale(interaction)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) selectedBg else scheme.surfaceContainerHigh)
+            .background(container)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -240,7 +242,7 @@ fun PanelChoiceChip(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-            color = if (selected) selectedFg else scheme.onSurface,
+            color = if (selected) selectedFg else contrastingTextColor(container),
             maxLines = 1,
         )
     }

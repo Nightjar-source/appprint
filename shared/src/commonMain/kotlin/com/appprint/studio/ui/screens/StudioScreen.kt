@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
 
 package com.appprint.studio.ui.screens
 
@@ -519,7 +522,7 @@ private fun SheetPageBar(
         item(key = "arrange") {
             FilledTonalButton(
                 onClick = onArrange,
-                shape = StudioShapes.button,
+                shapes = ButtonDefaults.shapes(),
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 modifier = Modifier.height(36.dp),
             ) {
@@ -533,7 +536,7 @@ private fun SheetPageBar(
         item(key = "reset-all") {
             FilledTonalButton(
                 onClick = onResetAll,
-                shape = StudioShapes.button,
+                shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = scheme.tertiaryContainer,
                     contentColor = scheme.onTertiaryContainer,

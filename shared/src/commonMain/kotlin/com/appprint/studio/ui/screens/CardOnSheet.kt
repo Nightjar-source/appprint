@@ -64,6 +64,7 @@ import com.appprint.studio.core.model.CardItem
 import com.appprint.studio.core.platform.rememberCardBitmap
 import com.appprint.studio.ui.TabatiViewModel
 import com.appprint.studio.ui.TabatiUiState
+import com.appprint.studio.ui.theme.contrastingTextColor
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -513,7 +514,7 @@ private fun enhanceColorFilterOrNull(
 private fun SampleCardArt(card: CardItem) {
     val isPassport = card.typeKey == "passport"
     val bg = if (isPassport) Color(0xFF17365A) else Color(0xFFFDFAF1)
-    val fg = if (isPassport) Color.White else Color(0xFF1C1C1C)
+    val fg = contrastingTextColor(bg)
     Column(
         modifier = Modifier
             .fillMaxSize()

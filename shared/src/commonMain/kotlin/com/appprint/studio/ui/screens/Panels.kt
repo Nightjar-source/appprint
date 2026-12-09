@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
 
 package com.appprint.studio.ui.screens
 
@@ -138,10 +141,10 @@ import com.appprint.studio.ui.components.fogEdges
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.panelGlass
 import com.appprint.studio.ui.components.pressScale
-import com.appprint.studio.ui.theme.pressMorph
 import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
+import com.appprint.studio.ui.theme.contrastingTextColor
 import com.appprint.studio.ui.theme.ghostRim
 import kotlin.math.abs
 
@@ -216,8 +219,8 @@ private fun PanelScaffold(
                 TextButton(
                     onClick = viewModel::arrangeSmart,
                     interactionSource = arrangeInteraction,
-                    shape = StudioShapes.button,
-                    modifier = Modifier.height(40.dp).pressMorph(arrangeInteraction),
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    modifier = Modifier.height(40.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -231,8 +234,8 @@ private fun PanelScaffold(
             TextButton(
                 onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.SHEET) },
                 interactionSource = doneInteraction,
-                shape = StudioShapes.button,
-                modifier = Modifier.height(40.dp).pressMorph(doneInteraction),
+                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                modifier = Modifier.height(40.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
             ) {
                 Text(Str.done, fontWeight = FontWeight.Bold)
@@ -452,7 +455,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = viewModel::arrangeSmart,
-                    shape = StudioShapes.full,
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(44.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
@@ -462,7 +465,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 }
                 Button(
                     onClick = viewModel::sortBySize,
-                    shape = StudioShapes.full,
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -477,7 +480,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             }
             OutlinedButton(
                 onClick = viewModel::regroupSmart,
-                shape = StudioShapes.full,
+                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                 colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -770,7 +773,7 @@ fun CardsPanel(
                         val h = customH.toIntOrNull() ?: CardType.CUSTOM.heightMm.toInt()
                         onReplaceImage(viewModel.addCustomCard(w.toFloat(), h.toFloat()))
                     },
-                    shape = StudioShapes.full,
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = scheme.primary,
                         contentColor = scheme.onPrimary,
@@ -1153,7 +1156,7 @@ private fun TypeGridChip(type: CardType, active: Boolean, onClick: () -> Unit) {
                     .background(Color(type.brandColorHex)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(iconVector, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(iconVector, contentDescription = null, tint = contrastingTextColor(Color(type.brandColorHex)), modifier = Modifier.size(16.dp))
             }
             Text(
                 type.labelAr,
@@ -1639,7 +1642,7 @@ fun BordersPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         // master switch — full-width primary pill with visibility icon
         Button(
             onClick = viewModel::toggleAllFrames,
-            shape = StudioShapes.full,
+            shapes = androidx.compose.material3.ButtonDefaults.shapes(),
             modifier = Modifier.fillMaxWidth().height(46.dp),
         ) {
             Icon(
@@ -1730,11 +1733,12 @@ private fun FrameToggleRow(label: String, checked: Boolean, onCheckedChange: (Bo
 private fun BgSwatch(label: String, selected: Boolean, swatch: Color?, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
+    val container = if (selected) scheme.primary else scheme.surfaceContainerHigh
     Column(
         modifier = Modifier
             .width(104.dp)
             .clip(StudioShapes.large)
-            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .background(container)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -1767,7 +1771,7 @@ private fun BgSwatch(label: String, selected: Boolean, swatch: Color?, onClick: 
             label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            color = contrastingTextColor(container),
         )
     }
 }
@@ -1776,11 +1780,12 @@ private fun BgSwatch(label: String, selected: Boolean, swatch: Color?, onClick: 
 private fun FrameColorDot(label: String, hex: Long?, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
+    val container = if (selected) scheme.primary else scheme.surfaceContainerHigh
     Column(
         modifier = Modifier
             .width(76.dp)
             .clip(StudioShapes.large)
-            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .background(container)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 2.dp),
@@ -1799,7 +1804,7 @@ private fun FrameColorDot(label: String, hex: Long?, selected: Boolean, onClick:
             style = MaterialTheme.typography.labelSmall,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
-            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            color = contrastingTextColor(container),
             maxLines = 1,
         )
     }
@@ -1994,7 +1999,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             }
             Button(
                 onClick = { try { uriHandler.openUri(DEV_GITHUB_URL) } catch (_: Throwable) {} },
-                shape = StudioShapes.full,
+                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
             ) {
                 Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp))

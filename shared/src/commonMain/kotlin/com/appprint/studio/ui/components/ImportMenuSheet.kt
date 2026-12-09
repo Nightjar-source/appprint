@@ -49,6 +49,7 @@ import com.appprint.studio.core.model.CardItem
 import com.appprint.studio.core.arrange.SheetArranger
 import com.appprint.studio.ui.TabatiViewModel
 import com.appprint.studio.ui.TabatiUiState
+import com.appprint.studio.ui.theme.contrastingTextColor
 import com.appprint.studio.ui.strings.Str
 
 /**
@@ -167,7 +168,7 @@ fun CardBadges(
             BadgeLabel(
                 text = if (card.autoShrunk) "تصغير تلقائي" else "تدوير تلقائي",
                 background = Color(0xFFD9A51F),
-                foreground = Color.Black,
+                foreground = contrastingTextColor(Color(0xFFD9A51F)),
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
                 fontSize = 7f,
             )
@@ -177,7 +178,7 @@ fun CardBadges(
             BadgeLabel(
                 text = if (card.bulkEnhanced) "محسّنة - جماعي" else "محسّنة",
                 background = Color(0xFF006C47),
-                foreground = Color.White,
+                foreground = contrastingTextColor(Color(0xFF006C47)),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
                 fontSize = 7f,
             )

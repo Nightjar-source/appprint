@@ -1,3 +1,8 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 package com.appprint.studio.ui
 
 import androidx.compose.animation.AnimatedContent
@@ -18,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -735,34 +741,8 @@ private fun FloatingNavPill(
         .asPaddingValues()
         .calculateBottomPadding() + Chrome.EdgeInset
 
-    // Physical root coordinates: immune to RTL mirroring. The pill's own box is measured too,
-    // so the droplet is placed relative to the glass container, not to the screen origin.
-    val bounds = remember { mutableStateMapOf<Int, Rect>() }
-    var containerRect by remember { mutableStateOf(Rect.Zero) }
-    val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
-    val cell = bounds[selectedIndex]
-    // M3 Expressive liquid droplet: fill the measured destination cell, not a thin strip.
-    val indWPx = if (cell != null) (cell.width - with(density) { 6.dp.toPx() }).coerceAtLeast(with(density) { 32.dp.toPx() }) else with(density) { 52.dp.toPx() }
-    val indHPx = if (cell != null) (cell.height - with(density) { 6.dp.toPx() }).coerceAtLeast(with(density) { 24.dp.toPx() }) else with(density) { 34.dp.toPx() }
-    val indW = with(density) { indWPx.toDp() }
-    val indH = with(density) { indHPx.toDp() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // Physical left offset of the capsule centre; in RTL the TopEnd anchor is the physical
-    // left edge, so subtract its base position from the translation.
-    val physicalLeft = if (cell != null) cell.center.x - containerRect.left - indWPx / 2f else 0f
-    val targetX = if (rtl) physicalLeft + indWPx - containerRect.width else physicalLeft
-    val targetY = if (cell != null) cell.top - containerRect.top + (cell.height - indHPx) / 2f else 0f
-    val droplet = remember { Animatable(0f) }
-    var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedIndex, targetX, bounds.size, containerRect) {
-        if (bounds.isEmpty()) return@LaunchedEffect
-        if (!placed) {
-            droplet.snapTo(targetX)
-            placed = true
-        } else {
-            droplet.animateTo(targetX, Motion.navIndicator())
-        }
-    }
+    val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
 
     Row(
         modifier = modifier.fillMaxWidth().padding(
@@ -795,41 +775,60 @@ private fun FloatingNavPill(
                 .weight(1f)
                 .height(Chrome.NavBarDp)
                 .widthIn(max = 512.dp)
-                .onGloballyPositioned { containerRect = it.boundsInRoot() }
                 .liquidGlass(StudioShapes.full, elevation = 18.dp),
         ) {
-            // One liquid droplet that fills the whole destination cell (M3 Expressive).
-            Box(
-                modifier = Modifier
-                    .align(if (rtl) Alignment.TopEnd else Alignment.TopStart)
-                    .width(indW)
-                    .height(indH)
-                    .graphicsLayer {
-                        translationX = droplet.value
-                        translationY = targetY
-                        val speed = kotlin.math.abs(droplet.velocity)
-                        val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
-                        scaleX = 1f + stretch
-                        scaleY = 1f - stretch * 0.35f
+            // Deterministic cell geometry — the six destinations share the pill equally, so
+            // `maxWidth / 6` is exact. This removes the old measurement race that left the
+            // droplet invisible on phone portrait: no `boundsInRoot`, no zero-size first pass.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val count = DESTINATIONS.size
+                val cellW = constraints.maxWidth.toFloat() / count
+                val cellH = constraints.maxHeight.toFloat()
+                val gap = with(density) { 3.dp.toPx() }
+                val indW = (cellW - gap * 2f).coerceAtLeast(with(density) { 32.dp.toPx() })
+                val indH = (cellH - gap * 2f).coerceAtLeast(with(density) { 34.dp.toPx() })
+                // Physical left edge of the selected cell. Row lays children from the
+                // layout-direction start: index 0 is on the right in RTL, on the left in LTR.
+                val visualLeft = if (rtl) {
+                    constraints.maxWidth - (selectedIndex + 1) * cellW
+                } else {
+                    selectedIndex * cellW
+                }
+                val targetX = visualLeft + (cellW - indW) / 2f
+                val targetY = (cellH - indH) / 2f
+                val droplet = remember { Animatable(targetX) }
+                LaunchedEffect(targetX) {
+                    droplet.animateTo(targetX, Motion.navIndicator())
+                }
+                // One liquid droplet filling the whole destination cell, icon + label.
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(droplet.value.toInt(), targetY.toInt()) }
+                        .width(with(density) { indW.toDp() })
+                        .height(with(density) { indH.toDp() })
+                        .graphicsLayer {
+                            val speed = kotlin.math.abs(droplet.velocity)
+                            val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
+                            scaleX = 1f + stretch
+                            scaleY = 1f - stretch * 0.35f
+                        }
+                        .clip(StudioShapes.button)
+                        .background(scheme.secondaryContainer.copy(alpha = 0.92f))
+                        .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.button),
+                )
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DESTINATIONS.forEach { destination ->
+                        NavPillItem(
+                            destination = destination,
+                            selected = destination.section == current,
+                            badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
+                            onSelect = { onSelect(destination.section) },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
-                    .clip(StudioShapes.button)
-                    .background(scheme.secondaryContainer.copy(alpha = 0.92f))
-                    .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.button),
-            )
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DESTINATIONS.forEachIndexed { index, destination ->
-                    NavPillItem(
-                        destination = destination,
-                        selected = destination.section == current,
-                        badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
-                        onSelect = { onSelect(destination.section) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .onGloballyPositioned { bounds[index] = it.boundsInRoot() },
-                    )
                 }
             }
         }

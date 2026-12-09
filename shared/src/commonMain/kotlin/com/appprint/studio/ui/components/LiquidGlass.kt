@@ -17,7 +17,6 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostCapsule
 import com.appprint.studio.ui.theme.ghostRim
@@ -35,7 +34,7 @@ val LocalLiquidGlass = staticCompositionLocalOf<HazeState?> { null }
 /**
  * M3 Expressive liquid glass:
  *  - real backdrop blur (Haze, 24 dp) — not an alpha fake;
- *  - a ~35 % tonal tint from the active scheme (reads as 50 % glass over paper);
+ *  - a 58 % tonal tint from the active scheme — enough body for AA text contrast over any sheet;
  *  - a vertical light sheen + hairline outline so the edge catches light like glass.
  */
 @Composable
@@ -48,7 +47,14 @@ fun Modifier.liquidGlass(
 ): Modifier {
     val haze = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
-    val style = HazeMaterials.ultraThin(container)
+    // A stronger tonal tint than `ultraThin`: over a white sheet the previous style let the
+    // backdrop dominate, so dark-theme text could land on a light blur (black-on-black /
+    // white-on-white). 58 % keeps the glass look but guarantees the scheme's onSurface ink.
+    val style = HazeBlurStyle {
+        blurRadius(24.dp)
+        backgroundColor(container.copy(alpha = 0.58f))
+        noiseFactor(0f)
+    }
     // No `.shadow`: a shadow (clip=false) paints outside the element and reads as a black
     // bar / empty cover at the top edge, especially above transparent bars on wide/tablet/
     // foldable screens. Strictly clipped glass with only a 1 dp ghost rim.
@@ -79,18 +85,19 @@ fun Modifier.liquidGlass(
 }
 
 /**
- * Settings-window glass: exactly the requested recipe — a **10 % tonal tint** over a real
- * **backdrop blur**, with a **1 dp ghost edge** and no shadow and no opaque fill.
+ * Settings-window glass: a **scheme-toned frosted surface** over a real **backdrop blur**,
+ * with a **1 dp ghost edge** and no shadow and no opaque flat fill.
  *
- * A plain 10 % alpha layer alone would read as a washed-out color block; the Haze blur
- * diffuses the paper, cards and canvas behind the window so it floats instead of covering
- * them. The tint is only 10 %, so the sheet stays visible through the window.
+ * The tint is intentionally strong (82 % of `surfaceContainerLow`): a 10 % wash looked nice
+ * but let a white sheet dominate the blur, so dark-theme ink could sit on a near-white panel
+ * (and vice-versa) — the «white on white / black on black» bug. 82 % keeps the blurred,
+ * floating character while guaranteeing WCAG-AA contrast for `onSurface`/`onSurfaceVariant`.
  */
 @Composable
 fun Modifier.panelGlass(
     shape: Shape = StudioShapes.extraExtraLarge,
     tint: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    tintAlpha: Float = 0.10f,
+    tintAlpha: Float = 0.82f,
     rimRadius: Dp = 0.dp,
 ): Modifier {
     val haze = LocalLiquidGlass.current
