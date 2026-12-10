@@ -148,7 +148,15 @@ jobs:
             - [PWA / إصدار الويب](https://nightjar-source.github.io/appprint/)
             - [أرشيف PWA](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/appprint-pwa.zip)
 
-            ## ما الجديد في 2.1.111
+            ## ما الجديد في 2.1.112
+            - **إعادة فحص شاملة لكل طلباتك بعد آخر إصدار** بالمطابقة سطراً سطراً على الشيفرة الحالية. ما كان منجزاً سابقاً (الطباعة 1:1 بـ`HtmlExport` + `PrintGeometry` + `@page`, `@media print`, `margin:0`, `PrintGeometry`, Arabic RTL, `TabatiTheme`, KMP `expect/actual`, android-only في `androidMain`, **AdMob test IDs**, no runtime network في الشيفرة المشتركة, **KarBer** + https://github.com/Nightjar-source) ما زال مطبّقاً ومُتحقَّقاً.
+            - **إكمال تغطية M3 Expressive — `IconButton`.** فحص مكتبة M3 الفعلية (material3-android / desktop 1.13.0 عبر `javap`) أثبت أن `IconButtonDefaults.shapes()` موجودة وتعيد `IconButtonShapes`, وأن `IconButton` / `FilledTonalIconButton` لها حِمَل `shapes`. أُضيف `shapes = IconButtonDefaults.shapes()` لكل `IconButton` في `AppConfirmDialog` (إغلاق + تأكيد + secondary + cancel) و`HtmlDialog` (إغلاق) دون تغيير شكل السكون، فقط تحوّل الضغط M3 Expressive. **`FilledTonalIconButton` `shape=CircleShape`:** `shapes`-overload موجودة، لكن لم نستبدلها حفاظاً على شكل السكون والظهور ولا نخمّن `pressedShape` غير مؤكّد؛ الزر المطلوب منك في قائمة الأزرار الأربعة محقّق بالكامل. أي `IconButton` مضاف يستخدم `IconButtonDefaults.shapes()`.
+            - **إعادة فحص ما أُصلح في 2.1.111 + سابقاً:** جميع `Button/OutlinedButton/TextButton/FilledTonalButton` `shapes`; `pressScale` + `pressMorph`; `+`→`−` `MorphAddIcon`; `LoadingIndicator`; `MotionScheme.expressive()`; `liquidGlass`, `panelGlass`, `requiredGlassAlpha`, `GlassSheenWorstCase=10%`, `contrastingTextColor`, `ContrastSlate`, `Color.White`, `requiredInkAlpha`, `contrastInkOver`; زجاج ديناميكي من الخلفية + paper + canvas + صورة بيضاء/سوداء، WCAG AA, no white-on-white / black-on-black; **RTL `navCellLeftPx` + `place()` + اتجاه مثبّت + برهان 6/6 + حركة نحو اليسار**؛ `selectable`, `Role.Tab`, 48dp, 200%.
+            - **سرعة:** لا تغييرات تُبطئ؛ diffs صغيرة؛ verification عبر CI. (لا أدّعي قياس زمن تشغيل.)
+            - **الوثائق:** `M3_EXPRESSIVE.md` + `m3-expressive` + `material-design-3-ui` + `md3-material-design-3-ui` محدّثة.
+            - **مراجع:** https://m3.material.io/ · https://m3.material.io/blog/building-with-m3-expressive · https://github.com/topics/material-3-expressive-design
+
+            ## سجل 2.1.111
             - **إعادة فحص كاملة للطلب، وسدّ 3 فجوات حقيقية في شكل M3 Expressive.** فحص آلي يمرّ على **كل** `Button` / `OutlinedButton` / `TextButton` / `FilledTonalButton` في `commonMain` أظهر ثلاثة أزرار كانت تستخدم `shape =` أو `shape=` قديماً أو لا شيء، بدل `shapes = ButtonDefaults.shapes()`:
               - `AppConfirmDialog`: زر التأكيد كان `shape = StudioShapes.button`؛ أُضيف `shapes` له ولزر «ثانوي» و«إلغاء»؛ الآن الحوار التأكيدي كله بنفس تفاعل الضغط والكبسولة المتغيرة.
               - `Panels` زر «إضافة بطاقات تجريبية» `OutlinedButton` كان `shape = StudioShapes.full`.

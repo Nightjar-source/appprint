@@ -110,6 +110,7 @@ fun HtmlDialogHeader(title: String, onDismiss: () -> Unit) {
         IconButton(
             onClick = onDismiss,
             modifier = Modifier.size(40.dp),
+            shapes = IconButtonDefaults.shapes(),
             colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Transparent),
         ) {
             Icon(

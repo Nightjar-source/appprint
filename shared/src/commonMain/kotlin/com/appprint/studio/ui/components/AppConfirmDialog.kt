@@ -80,6 +80,7 @@ fun AppConfirmDialog(
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(40.dp),
+                    shapes = IconButtonDefaults.shapes(),
                     colors = IconButtonDefaults.iconButtonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 ) {
                     Icon(Icons.Filled.Close, contentDescription = Str.close, modifier = Modifier.size(20.dp))
