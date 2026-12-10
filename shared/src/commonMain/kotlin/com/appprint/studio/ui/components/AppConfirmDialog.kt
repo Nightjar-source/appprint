@@ -101,7 +101,7 @@ fun AppConfirmDialog(
                     containerColor = scheme.primaryContainer,
                     contentColor = scheme.onPrimaryContainer,
                 ),
-                shape = StudioShapes.button,
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(primaryLabel, fontWeight = FontWeight.ExtraBold)
             }
@@ -109,12 +109,12 @@ fun AppConfirmDialog(
         dismissButton = {
             Row {
                 if (secondaryLabel != null && onSecondary != null) {
-                    TextButton(onClick = onSecondary) {
+                    TextButton(onClick = onSecondary, shapes = ButtonDefaults.shapes()) {
                         Text(secondaryLabel, color = scheme.onSurfaceVariant)
                     }
                 }
                 if (onCancel != null) {
-                    TextButton(onClick = onCancel) {
+                    TextButton(onClick = onCancel, shapes = ButtonDefaults.shapes()) {
                         Text(cancelLabel, color = scheme.onSurfaceVariant)
                     }
                 }

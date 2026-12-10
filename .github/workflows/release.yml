@@ -148,7 +148,19 @@ jobs:
             - [PWA / إصدار الويب](https://nightjar-source.github.io/appprint/)
             - [أرشيف PWA](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/appprint-pwa.zip)
 
-            ## ما الجديد في 2.1.110
+            ## ما الجديد في 2.1.111
+            - **إعادة فحص كاملة للطلب، وسدّ 3 فجوات حقيقية في شكل M3 Expressive.** فحص آلي يمرّ على **كل** `Button` / `OutlinedButton` / `TextButton` / `FilledTonalButton` في `commonMain` أظهر ثلاثة أزرار كانت تستخدم `shape =` أو `shape=` قديماً أو لا شيء، بدل `shapes = ButtonDefaults.shapes()`:
+              - `AppConfirmDialog`: زر التأكيد كان `shape = StudioShapes.button`؛ أُضيف `shapes` له ولزر «ثانوي» و«إلغاء»؛ الآن الحوار التأكيدي كله بنفس تفاعل الضغط والكبسولة المتغيرة.
+              - `Panels` زر «إضافة بطاقات تجريبية» `OutlinedButton` كان `shape = StudioShapes.full`.
+              - `Panels` زر «إزالة الكل» `TextButton` كان `shape = StudioShapes.full`.
+            - **التحقق بعد الإصلاح: كل الأزرار الأربعة تستخدم `ButtonDefaults.shapes()`** — لا استثناء. مع `pressScale` + `pressMorph`، والزر `+` ⇄ `−` تحوّل سائل مترابط (`MorphAddIcon`, `Motion.water()`, 180°)، وزرّه كامل 56dp، و`LoadingIndicator` للتحميل، و`MotionScheme.expressive()`.
+            - **اللمس التكيّفي والزجاج ما زال محلولاً، لا ملوّناً ثابتاً**: `liquidGlass`, `panelGlass`, `requiredGlassAlpha`, `GlassSheenWorstCase=10%`, `contrastingTextColor`, `ContrastSlate`, `requiredInkAlpha`, لون الورقة + الكانفس + وجود صورة + صورة بيضاء/سوداء، WCAG AA؛ لا أبيض على أبيض ولا أسود على أسود.
+            - **المؤشر السائل RTL**: دالة واحدة `navCellLeftPx`, `place()` فيزيائي, اتجاه مثبّت; محاذاة 6/6 خلايا وحركة القطرة نحو اليسار في العربية بالأرقام; `NavGeometryTest`, `DropletGeometryTest`, `NavAccessibilityTest`.
+            - **إمكانية الوصول**: التبويب المحدد `Selected`, `Role.Tab`, هدف 48dp، خط 200%، كارت المطوّر **KarBer** + https://github.com/Nightjar-source.
+            - **الوثائق**: `M3_EXPRESSIVE.md` + مهارات `m3-expressive` / `material-design-3-ui` المحلية محدّثة.
+            - **مراجع**: https://m3.material.io/ · https://m3.material.io/blog/building-with-m3-expressive · https://github.com/topics/material-3-expressive-design
+
+            ## سجل 2.1.110
             - **لا شفافية نص دون تباين محلول**: مسح منهجي لكل نص مُلوَّن بشفافية (`copy(alpha=…)`) على خلفية ثابتة، بحساب النسبة الحقيقية في **الوضعين الفاتح والداكن**، أظهر **خللاً واحداً**: عنوان/شرح الصف الأول في `ImportMenuSheet` (`onContainer.copy(alpha = 0.75f)` على `scheme.primary`) = **4.39:1 / 4.37:1** دون حدّ WCAG AA، في الثيمين. باقي الفحوصات (Panels، ShareSheet، CardOnSheet، ImportMenuSheet، شريط الأدوات، كارت المطوّر، المسطرة، الأخطاء) تجتاز 4.5:1.
             - **التباين يُحلّ لا يُختار**: أُضيفت `requiredInkAlpha(ink, background, minContrast = 4.5)` في `theme/Contrast.kt` — **أصغر شفافية** تبقى فيها النسبة مارّةً 4.5:1، والخطوة الأصغر قبلها تفشل؛ ومن لا يستطيع الوصول للحدّ أصلاً يُعاد `ceiling`. حُذف الرقم السحري `0.75`، وحُسّب `subtitleAlpha` **لكل صف** بحاويته الحقيقية: الصف الضيّق يُكمَل، ومن له هامش يُظهر شرحاً أهدأ مع البقاء مارًّا AA.
             - **اختبارات الانحدار**: `requiredInkAlpha_returns_the_quietest_fade_that_still_clears_AA` (الشرطان + 4 حالات فعلية من التطبيق)، `requiredInkAlpha_respects_floor_and_returns_opaque_when_nothing_passes`، وتوثيق أن القيمة القديمة كانت تفشل في الوضعين.

@@ -562,7 +562,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 )
                 OutlinedButton(
                     onClick = viewModel::addSamples,
-                    shape = StudioShapes.full,
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth().height(40.dp),
                 ) {
@@ -800,7 +800,7 @@ fun CardsPanel(
                         containerColor = scheme.tertiaryContainer,
                         contentColor = scheme.onTertiaryContainer,
                     ),
-                    shape = StudioShapes.full,
+                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     modifier = Modifier.height(30.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 ) {
@@ -1271,11 +1271,11 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
             val value = when (idx) { 0 -> crop.left; 1 -> crop.top; 2 -> crop.right; else -> crop.bottom }
-            androidx.compose.material3.TextButton(onClick = { crop = nudge(crop, idx, -0.005f) }, contentPadding = PaddingValues(0.dp)) {
+            androidx.compose.material3.TextButton(onClick = { crop = nudge(crop, idx, -0.005f) }, contentPadding = PaddingValues(0.dp), shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
                 Icon(Icons.Filled.Remove, contentDescription = "-", modifier = Modifier.size(16.dp))
             }
             Text(((value * 100f).toInt().toString() + "%"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(44.dp))
-            androidx.compose.material3.TextButton(onClick = { crop = nudge(crop, idx, 0.005f) }, contentPadding = PaddingValues(0.dp)) {
+            androidx.compose.material3.TextButton(onClick = { crop = nudge(crop, idx, 0.005f) }, contentPadding = PaddingValues(0.dp), shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
                 Icon(Icons.Filled.Add, contentDescription = "+", modifier = Modifier.size(16.dp))
             }
         }
@@ -1286,16 +1286,16 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
             val fitted = com.appprint.studio.core.export.PrintGeometry.fitToCard(card.imageWidthPx, card.imageHeightPx, card.widthMm, card.heightMm)
             viewModel.setManualCrop(card.id, fitted)
             crop = fitted ?: CropRect.FULL
-        }, modifier = Modifier.weight(1f), shape = StudioShapes.button) {
+        }, modifier = Modifier.weight(1f), shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
             Text(Str.crop_fit_card, style = MaterialTheme.typography.labelSmall)
         }
-        androidx.compose.material3.TextButton(onClick = { viewModel.resetManualCrop(card.id); crop = CropRect.FULL }, modifier = Modifier.weight(1f)) {
+        androidx.compose.material3.TextButton(onClick = { viewModel.resetManualCrop(card.id); crop = CropRect.FULL }, modifier = Modifier.weight(1f), shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
             Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text(Str.crop_reset, style = MaterialTheme.typography.labelSmall)
         }
     }
-    androidx.compose.material3.Button(onClick = { viewModel.setManualCrop(card.id, crop) }, modifier = Modifier.fillMaxWidth(), shape = StudioShapes.button) {
+    androidx.compose.material3.Button(onClick = { viewModel.setManualCrop(card.id, crop) }, modifier = Modifier.fillMaxWidth(), shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
         Icon(Icons.Filled.Crop, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(Str.crop_apply, fontWeight = FontWeight.ExtraBold)
