@@ -50,6 +50,7 @@ import com.appprint.studio.core.arrange.SheetArranger
 import com.appprint.studio.ui.TabatiViewModel
 import com.appprint.studio.ui.TabatiUiState
 import com.appprint.studio.ui.theme.contrastingTextColor
+import com.appprint.studio.ui.theme.requiredInkAlpha
 import com.appprint.studio.ui.strings.Str
 
 /**
@@ -114,6 +115,9 @@ private fun ImportRow(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // The subtitle may fade only as far as WCAG AA still allows on *this* row's container:
+    // the magic 75 % previously sat at 4.39:1 / 4.37:1 on the primary row in both schemes.
+    val subtitleAlpha = remember(onContainer, container) { requiredInkAlpha(onContainer, container) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -136,7 +140,7 @@ private fun ImportRow(
             )
             Text(
                 subtitle,
-                color = onContainer.copy(alpha = 0.75f),
+                color = onContainer.copy(alpha = subtitleAlpha),
                 fontSize = 10.sp,
                 lineHeight = 13.sp,
             )

@@ -33,6 +33,36 @@ fun contrastRatio(a: Color, b: Color): Float {
 val ContrastSlate: Color = Color(0xFF10151A)
 
 /**
+ * Smallest fade for ink-on-solid-background that still clears [minContrast].
+ *
+ * Used where a caption/subtitle would like to be *more* subtle than the title, but only if it
+ * can afford to be. WCAG AA is not negotiable: the fade is reduced just as far as it can go,
+ * and no further. If the ink cannot reach [minContrast] at all, returns [ceiling] (opaque)
+ * so the caller shows its best case rather than a silently failing caption.
+ */
+fun requiredInkAlpha(
+    ink: Color,
+    background: Color,
+    minContrast: Float = 4.5f,
+    floor: Float = 0.5f,
+    ceiling: Float = 1f,
+): Float {
+    if (contrastRatio(ink, background) < minContrast) return ceiling
+    var a = floor
+    while (a <= ceiling) {
+        val flattened = Color(
+            red = ink.red * a + background.red * (1f - a),
+            green = ink.green * a + background.green * (1f - a),
+            blue = ink.blue * a + background.blue * (1f - a),
+            alpha = 1f,
+        )
+        if (contrastRatio(flattened, background) >= minContrast) return a
+        a += 0.01f
+    }
+    return ceiling
+}
+
+/**
  * Picks the most readable foreground for [background]: pure white or [ContrastSlate],
  * whichever yields the higher WCAG contrast ratio.
  *

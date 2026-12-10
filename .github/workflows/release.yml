@@ -148,7 +148,13 @@ jobs:
             - [PWA / إصدار الويب](https://nightjar-source.github.io/appprint/)
             - [أرشيف PWA](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/appprint-pwa.zip)
 
-            ## ما الجديد في 2.1.109
+            ## ما الجديد في 2.1.110
+            - **لا شفافية نص دون تباين محلول**: مسح منهجي لكل نص مُلوَّن بشفافية (`copy(alpha=…)`) على خلفية ثابتة، بحساب النسبة الحقيقية في **الوضعين الفاتح والداكن**، أظهر **خللاً واحداً**: عنوان/شرح الصف الأول في `ImportMenuSheet` (`onContainer.copy(alpha = 0.75f)` على `scheme.primary`) = **4.39:1 / 4.37:1** دون حدّ WCAG AA، في الثيمين. باقي الفحوصات (Panels، ShareSheet، CardOnSheet، ImportMenuSheet، شريط الأدوات، كارت المطوّر، المسطرة، الأخطاء) تجتاز 4.5:1.
+            - **التباين يُحلّ لا يُختار**: أُضيفت `requiredInkAlpha(ink, background, minContrast = 4.5)` في `theme/Contrast.kt` — **أصغر شفافية** تبقى فيها النسبة مارّةً 4.5:1، والخطوة الأصغر قبلها تفشل؛ ومن لا يستطيع الوصول للحدّ أصلاً يُعاد `ceiling`. حُذف الرقم السحري `0.75`، وحُسّب `subtitleAlpha` **لكل صف** بحاويته الحقيقية: الصف الضيّق يُكمَل، ومن له هامش يُظهر شرحاً أهدأ مع البقاء مارًّا AA.
+            - **اختبارات الانحدار**: `requiredInkAlpha_returns_the_quietest_fade_that_still_clears_AA` (الشرطان + 4 حالات فعلية من التطبيق)، `requiredInkAlpha_respects_floor_and_returns_opaque_when_nothing_passes`، وتوثيق أن القيمة القديمة كانت تفشل في الوضعين.
+            - **مراجع**: https://m3.material.io/ · https://m3.material.io/blog/building-with-m3-expressive · https://github.com/topics/material-3-expressive-design
+
+            ## سجل 2.1.109
             - **التبويب المُحدَّد يُعلن نفسه لقارئ الشاشة**: كان شريط التنقل يُرسم بـ`clickable` + `role = Role.Tab` فقط، فيقرأ TalkBack/VoiceOver «الورقة، زر» دون أن يقول أين أنت. استُبدل بـ`Modifier.selectable(selected = …, role = Role.Tab)`، فأصبح القسم الحالي يُعلن «محدد» ويُقرأ الفرق بين المحدد وغيره — وهي دلالة تبويبات M3 الصحيحة.
             - **لا قصّ للنص عند تكبير الخط 200%**: عنوان التبويب 8.5sp داخل شريط 56dp؛ عند `fontScale` مضاعف كان السطران يفيضان ويُقصّان في منتصف الحرف. فوق 1.25× يُخفى العنوان المكتوب وتبقى **الأيقونة** تحمل التبويب (ووصفها النصي للقارئ لم يتغيّر)، والشريط يبقى نظيفاً في أي حجم خط.
             - **هدف لمس ≥48dp مضمون**: اختبار يقيس الحدود الفعلية لكل تبويب على شاشة 411dp ويُسقط البناء إن نزلت عن حدّ Material 3 الأدنى — الستة كلها 53.5×56dp بعد سدّ شريط ميت كان 41dp.

@@ -97,6 +97,44 @@ class GlassContrastTest {
     }
 
     @Test
+    fun requiredInkAlpha_returns_the_quietest_fade_that_still_clears_AA() {
+        val cases = listOf(
+            // ImportMenuSheet first row: onPrimary on primary, light + dark schemes.
+            Color.White to Color(0xFF006C47),
+            Color(0xFF003823) to Color(0xFF70DBA7),
+            // secondary-container rows.
+            Color(0xFF0A1F15) to Color(0xFFCFE9D8),
+            Color(0xFFCFE9D8) to Color(0xFF354B3F),
+        )
+        cases.forEach { (ink, background) ->
+            val alpha = requiredInkAlpha(ink, background)
+            val effectiveInk = ink.copy(alpha = alpha).compositeOver(background)
+            val ratio = contrastRatio(effectiveInk, background)
+            assertTrue(ratio >= 4.5f - 0.001f, "solved alpha=$alpha still only $ratio:1")
+            if (alpha > 0.5f) {
+                val weaker = ink.copy(alpha = alpha - 0.01f).compositeOver(background)
+                assertTrue(
+                    contrastRatio(weaker, background) < 4.5f,
+                    "alpha=${alpha - 0.01f} would also pass — solver did not pick the minimum",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun requiredInkAlpha_respects_floor_and_returns_opaque_when_nothing_passes() {
+        val ink = Color.White
+        val background = Color(0xFF006C47)
+        assertTrue(requiredInkAlpha(ink, background, floor = 0.7f) >= 0.7f)
+        assertTrue(requiredInkAlpha(Color.White, Color.White) == 1f)
+        // The previously shipped magic 75 % fails on the primary row in both schemes.
+        val oldLight = ink.copy(alpha = 0.75f).compositeOver(background)
+        assertTrue(contrastRatio(oldLight, background) < 4.5f, "old value would not have failed")
+        val oldDark = Color(0xFF003823).copy(alpha = 0.75f).compositeOver(Color(0xFF70DBA7))
+        assertTrue(contrastRatio(oldDark, Color(0xFF70DBA7)) < 4.5f, "old value would not have failed (dark)")
+    }
+
+    @Test
     fun badges_over_a_photo_pick_a_readable_ink() {
         // ImportMenuSheet size badge: 75 % black plate over an arbitrary photo.
         val plate = Color.Black.copy(alpha = 0.75f)
