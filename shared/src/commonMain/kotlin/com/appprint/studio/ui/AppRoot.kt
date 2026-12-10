@@ -15,7 +15,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -62,6 +61,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
@@ -89,23 +89,26 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.roundToInt
 import com.appprint.studio.core.model.AppTheme
 import com.appprint.studio.ui.components.AppSnackbar
 import com.appprint.studio.ui.components.Chrome
@@ -285,8 +288,9 @@ fun AppRoot(
                     FloatingNavPill(
                         current = state.section,
                         onSelect = viewModel::setSection,
-                        onAdd = { importMenuOpen = true },
+                        onAdd = { importMenuOpen = !importMenuOpen },
                         cardsCount = state.cards.size,
+                        menuOpen = importMenuOpen,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 } else {
@@ -304,7 +308,8 @@ fun AppRoot(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         CircleActionButton(
-                            onClick = { importMenuOpen = true },
+                            // Toggle: the same button morphs `+` ⇄ `−` and closes the menu.
+                            onClick = { importMenuOpen = !importMenuOpen },
                             contentDescription = Str.add_images,
                             size = 56.dp,
                             container = MaterialTheme.colorScheme.primary,
@@ -313,7 +318,10 @@ fun AppRoot(
                             solid = true,
                             elevated = true,
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(24.dp))
+                            MorphAddIcon(
+                                expanded = importMenuOpen,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                            )
                         }
                         FloatingRail(
                             current = state.section,
@@ -732,6 +740,8 @@ private fun FloatingNavPill(
     onSelect: (StudioSection) -> Unit,
     onAdd: () -> Unit,
     cardsCount: Int,
+    /** True while the «إضافة بطاقات» dialog is open: the `+` morphs into `−`. */
+    menuOpen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -765,10 +775,11 @@ private fun FloatingNavPill(
                 .pressMorph(addInteraction)
                 .pressScale(addInteraction)
                 .clickable(interactionSource = addInteraction, indication = null, onClick = onAdd)
+                .testTag("nav-add")
                 .semantics { role = Role.Button; contentDescription = Str.add_images },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(24.dp))
+            MorphAddIcon(expanded = menuOpen, tint = scheme.onPrimary)
         }
         Box(
             modifier = Modifier
@@ -777,60 +788,117 @@ private fun FloatingNavPill(
                 .widthIn(max = 512.dp)
                 .liquidGlass(StudioShapes.full, elevation = 18.dp),
         ) {
-            // Deterministic cell geometry — the six destinations share the pill equally, so
-            // `maxWidth / 6` is exact. This removes the old measurement race that left the
-            // droplet invisible on phone portrait: no `boundsInRoot`, no zero-size first pass.
+            // Deterministic, direction-explicit cell geometry. `navCellLeftPx` is the ONE
+            // source of truth: the icon Row is pinned to the same direction and the droplet is
+            // placed with physical `place()` pixels, so the two can never mirror against each
+            // other. (The old `offset { IntOffset(maxWidth - (i+1)*cellW) }` overlaid a
+            // physical offset on a layout-aligned Box: in Arabic the droplet landed under the
+            // mirror-image tab.)
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val count = DESTINATIONS.size
-                val cellW = constraints.maxWidth.toFloat() / count
-                val cellH = constraints.maxHeight.toFloat()
+                val wPx = constraints.maxWidth.toFloat()
+                val hPx = constraints.maxHeight.toFloat()
+                val cellW = navCellWidthPx(count, wPx)
                 val gap = with(density) { 3.dp.toPx() }
                 val indW = (cellW - gap * 2f).coerceAtLeast(with(density) { 32.dp.toPx() })
-                val indH = (cellH - gap * 2f).coerceAtLeast(with(density) { 34.dp.toPx() })
-                // Physical left edge of the selected cell. Row lays children from the
-                // layout-direction start: index 0 is on the right in RTL, on the left in LTR.
-                val visualLeft = if (rtl) {
-                    constraints.maxWidth - (selectedIndex + 1) * cellW
-                } else {
-                    selectedIndex * cellW
-                }
-                val targetX = visualLeft + (cellW - indW) / 2f
-                val targetY = (cellH - indH) / 2f
+                val indH = (hPx - gap * 2f).coerceAtLeast(with(density) { 34.dp.toPx() })
+                val targetX = navCellLeftPx(selectedIndex, count, wPx, rtl) + (cellW - indW) / 2f
                 val droplet = remember { Animatable(targetX) }
                 LaunchedEffect(targetX) {
                     droplet.animateTo(targetX, Motion.navIndicator())
                 }
-                // One liquid droplet filling the whole destination cell, icon + label.
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(droplet.value.toInt(), targetY.toInt()) }
-                        .width(with(density) { indW.toDp() })
-                        .height(with(density) { indH.toDp() })
-                        .graphicsLayer {
-                            val speed = kotlin.math.abs(droplet.velocity)
-                            val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
-                            scaleX = 1f + stretch
-                            scaleY = 1f - stretch * 0.35f
+                val dir = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                Layout(
+                    content = {
+                        // One liquid droplet filling the whole destination cell, icon + label.
+                        Box(
+                            modifier = Modifier
+                                .width(with(density) { indW.toDp() })
+                                .height(with(density) { indH.toDp() })
+                                .testTag("nav-droplet")
+                                .graphicsLayer {
+                                    val speed = kotlin.math.abs(droplet.velocity)
+                                    val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
+                                    scaleX = 1f + stretch
+                                    scaleY = 1f - stretch * 0.35f
+                                }
+                                .clip(StudioShapes.button)
+                                .background(scheme.secondaryContainer.copy(alpha = 0.92f))
+                                .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.button),
+                        )
+                        // Direction is pinned, never inherited: the placement below assumes it.
+                        CompositionLocalProvider(LocalLayoutDirection provides dir) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                DESTINATIONS.forEach { destination ->
+                                    NavPillItem(
+                                        destination = destination,
+                                        selected = destination.section == current,
+                                        badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
+                                        onSelect = { onSelect(destination.section) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
-                        .clip(StudioShapes.button)
-                        .background(scheme.secondaryContainer.copy(alpha = 0.92f))
-                        .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.button),
-                )
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DESTINATIONS.forEach { destination ->
-                        NavPillItem(
-                            destination = destination,
-                            selected = destination.section == current,
-                            badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
-                            onSelect = { onSelect(destination.section) },
-                            modifier = Modifier.weight(1f),
+                    },
+                ) { measurables, c ->
+                    val items = measurables[1].measure(Constraints.fixed(c.maxWidth, c.maxHeight))
+                    val drop = measurables[0].measure(
+                        Constraints.fixed(indW.toInt(), indH.toInt()),
+                    )
+                    layout(items.width, items.height) {
+                        items.place(0, 0)
+                        // Physical placement: no alignment, no RTL mirroring, no dp rounding.
+                        drop.place(
+                            x = droplet.value.roundToInt(),
+                            y = ((items.height - drop.height) / 2f).roundToInt(),
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * M3 Expressive `+` ⇄ `−` morph.
+ *
+ * A single 180° rotation combined with a cross-fade + scale of the two glyphs reads as one
+ * liquid control changing state, not two icons swapping. Driven by the real sheet state so it
+ * animates both on press and while the «إضافة بطاقات» dialog is open.
+ */
+@Composable
+private fun MorphAddIcon(expanded: Boolean, tint: androidx.compose.ui.graphics.Color) {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = Motion.water(),
+        label = "addMorphRotation",
+    )
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .graphicsLayer { rotationZ = rotation },
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = expanded,
+            transitionSpec = {
+                (fadeIn(animationSpec = Motion.water()) +
+                    scaleIn(initialScale = 0.5f, animationSpec = Motion.water())) togetherWith
+                    (fadeOut(animationSpec = Motion.fast()) +
+                        scaleOut(targetScale = 0.5f, animationSpec = Motion.fast()))
+            },
+            label = "addMorphGlyph",
+        ) { open ->
+            Icon(
+                imageVector = if (open) Icons.Filled.Remove else Icons.Filled.Add,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }
@@ -860,6 +928,7 @@ private fun NavPillItem(
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onSelect)
             .semantics { role = Role.Tab }
+            .testTag("nav-item-${destination.section.name}")
             .padding(vertical = 1.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),

@@ -5,7 +5,9 @@ package com.appprint.studio.screenshot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.appprint.studio.core.model.AppTheme
 import com.appprint.studio.core.platform.AndroidPlatform
@@ -38,6 +40,23 @@ class StudioScreenshotTest {
         // the android app sets this in MainActivity.onCreate — Robolectric has no Activity here,
         // so initialize the platform context the same way before rendering
         AndroidPlatform.set(ApplicationProvider.getApplicationContext())
+        // The session snapshot mirror is a process-wide singleton: without this every capture
+        // restored the previous test's panel (droplet under the wrong tab, wrong panel image).
+        com.appprint.studio.core.platform.AppDataStore.clearUiSnapshotCacheForTests()
+    }
+
+    /**
+     * Deterministic panel switch. `AppRoot` debounce-persists 400 ms after a change, and the
+     * navigation animations need to settle, so run the clock and then *assert* the state — a
+     * capture whose name says «cards» must never contain the paper panel.
+     */
+    private fun goTo(vm: TabatiViewModel, section: StudioSection) {
+        rule.runOnIdle { vm.setSection(section) }
+        rule.mainClock.advanceTimeBy(700)
+        rule.waitForIdle()
+        check(vm.state.value.section == section) {
+            "expected ${section.name} but state is ${vm.state.value.section.name}"
+        }
     }
 
     private fun capture(name: String) {
@@ -79,16 +98,14 @@ class StudioScreenshotTest {
     @Test
     fun paper_panel() {
         val vm = renderStudio()
-        rule.runOnIdle { vm.setSection(StudioSection.PAPER) }
-        rule.waitForIdle()
+        goTo(vm, StudioSection.PAPER)
         capture("03-paper-panel")
     }
 
     @Test
     fun cards_panel() {
         val vm = renderStudio()
-        rule.runOnIdle { vm.setSection(StudioSection.CARDS) }
-        rule.waitForIdle()
+        goTo(vm, StudioSection.CARDS)
         capture("04-cards-panel")
     }
 
@@ -103,6 +120,7 @@ class StudioScreenshotTest {
             vm.selectCard(first)
             vm.setSection(StudioSection.ENHANCE)
         }
+        rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
         capture("05-enhance-panel")
     }
@@ -110,17 +128,25 @@ class StudioScreenshotTest {
     @Test
     fun borders_panel() {
         val vm = renderStudio()
-        rule.runOnIdle { vm.setSection(StudioSection.BORDERS) }
-        rule.waitForIdle()
+        goTo(vm, StudioSection.BORDERS)
         capture("06-borders-panel")
     }
 
     @Test
     fun guide_panel() {
         val vm = renderStudio()
-        rule.runOnIdle { vm.setSection(StudioSection.GUIDE) }
-        rule.waitForIdle()
+        goTo(vm, StudioSection.GUIDE)
         capture("07-guide-panel")
+    }
+
+    /** The `+` ⇄ `−` M3 Expressive morph and the adaptive import menu over the sheet. */
+    @Test
+    fun import_menu() {
+        renderStudio()
+        rule.onNodeWithTag("nav-add").performClick()
+        rule.mainClock.advanceTimeBy(700)
+        rule.waitForIdle()
+        capture("08-import-menu")
     }
 
     @Test

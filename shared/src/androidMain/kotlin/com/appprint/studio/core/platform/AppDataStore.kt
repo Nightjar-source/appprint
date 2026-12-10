@@ -85,6 +85,15 @@ object AppDataStore {
     /** Synchronous read from the in-memory mirror (null when no snapshot saved yet). */
     fun loadUiStateSync(): String? = cache[UI_STATE_KEY.name]
 
+    /**
+     * Drops the in-memory session snapshot. Robolectric captures reuse one process-wide
+     * object, so without this each test restored the *previous* test's section and the
+     * screenshots showed the wrong panel.
+     */
+    fun clearUiSnapshotCacheForTests() {
+        cache.remove(UI_STATE_KEY.name)
+    }
+
     /** 0-cost synchronous read from the in-memory mirror. */
     fun loadThemeSync(): AppTheme {
         val raw = cache[THEME_KEY.name] ?: AppTheme.SYSTEM.name

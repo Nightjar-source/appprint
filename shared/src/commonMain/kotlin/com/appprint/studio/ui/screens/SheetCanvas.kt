@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,6 +120,14 @@ fun SheetCanvas(
     // Adaptive canvas: follows the active Material 3 scheme (dynamic color in Auto mode),
     // so the background harmonises with the wallpaper instead of a fixed brand slab.
     val canvasColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    // Publish the live backdrop so the glass body is computed from what is actually under the
+    // chrome: the real paper colour, the canvas colour, and whether a photo (whose luminance
+    // can be anything, including pure white) is in play.
+    SideEffect {
+        com.appprint.studio.ui.theme.StudioBackdrop.canvasColor = canvasColor
+        com.appprint.studio.ui.theme.StudioBackdrop.paperColor = sheetBackgroundColor(settings)
+        com.appprint.studio.ui.theme.StudioBackdrop.hasPhotos = state.cards.any { it.imageUri != null }
+    }
     // Only the canvas is the Haze source. The floating windows and the paper-size chip are
     // drawn outside it, so their blur samples the paper instead of recursively blurring
     // themselves (the old full-screen source produced a grey block behind the window).

@@ -1,13 +1,14 @@
 package com.appprint.studio.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -17,9 +18,11 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
+import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostCapsule
 import com.appprint.studio.ui.theme.ghostRim
+import com.appprint.studio.ui.theme.rememberGlassAlpha
 
 /**
  * Shared Haze state. The studio canvas is the *source*; every floating piece of chrome
@@ -34,8 +37,9 @@ val LocalLiquidGlass = staticCompositionLocalOf<HazeState?> { null }
 /**
  * M3 Expressive liquid glass:
  *  - real backdrop blur (Haze, 24 dp) — not an alpha fake;
- *  - a 58 % tonal tint from the active scheme — enough body for AA text contrast over any sheet;
- *  - a vertical light sheen + hairline outline so the edge catches light like glass.
+ *  - a tonal body whose opacity is **computed** (see [rememberGlassAlpha]) so the scheme ink
+ *    clears WCAG AA over the live paper/canvas *and* over a white or black photo;
+ *  - a soft vertical sheen + hairline outline so the edge catches light like glass.
  */
 @Composable
 fun Modifier.liquidGlass(
@@ -44,15 +48,22 @@ fun Modifier.liquidGlass(
     elevation: Dp = 16.dp,
     /** Non-zero for the side rail's XL-increased (32 dp) corners; 0 means a full capsule. */
     rimRadius: Dp = 0.dp,
+    /** Explicit body, used by tests. `null` derives it from the live backdrop. */
+    tintAlpha: Float? = null,
 ): Modifier {
     val haze = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
-    // A stronger tonal tint than `ultraThin`: over a white sheet the previous style let the
-    // backdrop dominate, so dark-theme text could land on a light blur (black-on-black /
-    // white-on-white). 58 % keeps the glass look but guarantees the scheme's onSurface ink.
+    val required = rememberGlassAlpha(container, scheme, floor = 0.55f)
+    // Glide between bodies when the paper/theme changes: the surface never snaps.
+    val animated by animateFloatAsState(
+        targetValue = tintAlpha ?: required,
+        animationSpec = Motion.water(),
+        label = "liquidGlassBody",
+    )
+    val alpha = tintAlpha ?: animated
     val style = HazeBlurStyle {
         blurRadius(24.dp)
-        backgroundColor(container.copy(alpha = 0.58f))
+        backgroundColor(container.copy(alpha = alpha))
         noiseFactor(0f)
     }
     // No `.shadow`: a shadow (clip=false) paints outside the element and reads as a black
@@ -69,14 +80,16 @@ fun Modifier.liquidGlass(
                 Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style, expandLayerBounds = false)
             } else {
                 // Defensive fallback (preview/tests without a source): still translucent.
-                Modifier.background(container.copy(alpha = 0.80f), shape)
+                Modifier.background(container.copy(alpha = alpha), shape)
             },
         )
         .background(
+            // Sheen is intentionally faint (<= 10 %): a 16 % white wash was enough to turn a
+            // dark-theme bar into a light surface over a white sheet and break the ink.
             Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.16f),
-                0.42f to Color.White.copy(alpha = 0.03f),
-                1f to Color.Black.copy(alpha = 0.025f),
+                0f to Color.White.copy(alpha = 0.10f),
+                0.45f to Color.White.copy(alpha = 0.01f),
+                1f to Color.Black.copy(alpha = 0.02f),
             ),
             shape,
         )
@@ -88,21 +101,26 @@ fun Modifier.liquidGlass(
  * Settings-window glass: a **scheme-toned frosted surface** over a real **backdrop blur**,
  * with a **1 dp ghost edge** and no shadow and no opaque flat fill.
  *
- * The tint is intentionally strong (82 % of `surfaceContainerLow`): a 10 % wash looked nice
- * but let a white sheet dominate the blur, so dark-theme ink could sit on a near-white panel
- * (and vice-versa) — the «white on white / black on black» bug. 82 % keeps the blurred,
- * floating character while guaranteeing WCAG-AA contrast for `onSurface`/`onSurfaceVariant`.
+ * The body is derived the same way as the pill's, with a higher floor so a large panel over a
+ * white sheet still guarantees AA for `onSurface`/`onSurfaceVariant` in both themes.
  */
 @Composable
 fun Modifier.panelGlass(
     shape: Shape = StudioShapes.extraExtraLarge,
     tint: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    tintAlpha: Float = 0.82f,
+    tintAlpha: Float? = null,
     rimRadius: Dp = 0.dp,
 ): Modifier {
     val haze = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
-    val glassTint = tint.copy(alpha = tintAlpha)
+    val required = rememberGlassAlpha(tint, scheme, floor = 0.62f)
+    val animated by animateFloatAsState(
+        targetValue = tintAlpha ?: required,
+        animationSpec = Motion.water(),
+        label = "panelGlassBody",
+    )
+    val alpha = tintAlpha ?: animated
+    val glassTint = tint.copy(alpha = alpha)
     val style = HazeBlurStyle {
         blurRadius(26.dp)
         backgroundColor(glassTint)
@@ -114,7 +132,7 @@ fun Modifier.panelGlass(
             if (haze != null) {
                 Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style, expandLayerBounds = false)
             } else {
-                // Screenshot hosts and previews without an AGSL/Haze source: same 10 % tint.
+                // Screenshot hosts and previews without an AGSL/Haze source: same body.
                 Modifier.background(glassTint, shape)
             },
         )

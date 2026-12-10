@@ -1,0 +1,110 @@
+package com.appprint.studio.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * Numeric proof for the «white text on a white image» class of bug.
+ *
+ * The glass body is no longer a constant: it is solved so the scheme's own ink clears WCAG AA
+ * (4.5:1) over every backdrop the chrome can float on, including a pure-white and a pure-black
+ * photo. These tests fail if anybody lowers the body, raises the sheen or drops the solver.
+ */
+class GlassContrastTest {
+
+    // Brand light scheme (Theme.kt) — container low + onSurface + onSurfaceVariant.
+    private val lightContainer = Color(0xFFECF1ED)
+    private val lightInks = listOf(Color(0xFF161D19), Color(0xFF3F4943))
+
+    // Brand dark scheme.
+    private val darkContainer = Color(0xFF161D1A)
+    private val darkInks = listOf(Color(0xFFDEE4DF), Color(0xFFBFC9C1))
+
+    private val extremes = listOf(Color.White, Color.Black)
+
+    @Test
+    fun dark_theme_glass_over_a_white_image_reaches_aa() {
+        val alpha = requiredGlassAlpha(darkContainer, darkInks, extremes)
+        val composite = glassComposite(darkContainer, Color.White, alpha)
+        darkInks.forEach { ink ->
+            val ratio = contrastRatio(ink, composite)
+            assertTrue(ratio >= 4.5f, "dark ink on white photo = $ratio:1 (alpha=$alpha)")
+        }
+    }
+
+    @Test
+    fun light_theme_glass_over_a_black_image_reaches_aa() {
+        val alpha = requiredGlassAlpha(lightContainer, lightInks, extremes)
+        val composite = glassComposite(lightContainer, Color.Black, alpha)
+        lightInks.forEach { ink ->
+            val ratio = contrastRatio(ink, composite)
+            assertTrue(ratio >= 4.5f, "light ink on black photo = $ratio:1 (alpha=$alpha)")
+        }
+    }
+
+    @Test
+    fun the_body_is_derived_from_the_backdrop_not_hard_coded() {
+        // Light glass stays translucent over a white sheet but must darken over a black photo;
+        // the dark scheme does the opposite. If somebody hard-codes 0.58/0.82 again, this fails.
+        assertTrue(requiredGlassAlpha(lightContainer, lightInks, listOf(Color.White)) < 0.60f)
+        assertTrue(requiredGlassAlpha(lightContainer, lightInks, listOf(Color.Black)) > 0.70f)
+        assertTrue(requiredGlassAlpha(darkContainer, darkInks, listOf(Color.White)) > 0.80f)
+        assertTrue(requiredGlassAlpha(darkContainer, darkInks, listOf(Color.Black)) < 0.60f)
+    }
+
+    @Test
+    fun solver_never_needs_more_than_its_ceiling() {
+        listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
+            val alpha = requiredGlassAlpha(container, inks, extremes, ceiling = 0.92f)
+            assertTrue(alpha <= 0.92f, "no body value satisfied AA (alpha=$alpha)")
+        }
+    }
+
+    @Test
+    fun contrasting_text_colour_always_picks_the_better_ink() {
+        // `contrastingTextColor` must always return the higher of the two candidates — no
+        // luminance threshold, no guessing. The worst possible backdrop is the crossover grey
+        // between white and slate (≈4.29:1 at v≈122), which is a property of the two-ink
+        // palette, not of the picker.
+        for (v in 0..255) {
+            val backdrop = Color(v, v, v)
+            val ink = contrastingTextColor(backdrop)
+            val chosen = contrastRatio(ink, backdrop)
+            val best = maxOf(
+                contrastRatio(Color.White, backdrop),
+                contrastRatio(ContrastSlate, backdrop),
+            )
+            assertTrue(
+                kotlin.math.abs(chosen - best) < 0.001f,
+                "grey $v picked $chosen:1 instead of the best $best:1",
+            )
+            assertTrue(chosen >= 4.29f, "grey $v is only $chosen:1")
+        }
+    }
+
+    @Test
+    fun ink_reaches_aa_outside_the_mid_grey_crossover() {
+        // The app never puts ink straight on a flat mid-grey: it sits on a glass body (>=4.5 is
+        // guaranteed by `requiredGlassAlpha`) or on the 75 % black badge plate. Away from the
+        // crossover both inks clear AA.
+        listOf(0, 40, 80, 96, 160, 200, 255).forEach { v ->
+            val backdrop = Color(v, v, v)
+            val ratio = contrastRatio(contrastingTextColor(backdrop), backdrop)
+            assertTrue(ratio >= 4.5f, "grey $v -> $ratio:1")
+        }
+    }
+
+    @Test
+    fun badges_over_a_photo_pick_a_readable_ink() {
+        // ImportMenuSheet size badge: 75 % black plate over an arbitrary photo.
+        val plate = Color.Black.copy(alpha = 0.75f)
+        listOf(Color.White, Color.Black, Color(0xFF808080)).forEach { photo ->
+            val ink = contrastInkOver(plate, photo)
+            val composite = plate.compositeOver(photo)
+            val ratio = contrastRatio(ink, composite)
+            assertTrue(ratio >= 4.5f, "badge ink over $photo = $ratio:1")
+        }
+    }
+}
