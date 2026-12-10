@@ -20,6 +20,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -786,6 +787,7 @@ private fun FloatingNavPill(
                 .weight(1f)
                 .height(Chrome.NavBarDp)
                 .widthIn(max = 512.dp)
+                .testTag("nav-pill")
                 .liquidGlass(StudioShapes.full, elevation = 18.dp),
         ) {
             // Deterministic, direction-explicit cell geometry. `navCellLeftPx` is the ONE
@@ -912,6 +914,10 @@ private fun NavPillItem(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // A 2x system font would push the two-line caption out of the 56 dp pill and clip it
+    // mid-glyph. Above 1.25x the icon carries the tab on its own (the accessibility label is
+    // untouched), so the visible caption is dropped instead of being cut in half.
+    val showLabel = androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.25f
     val interaction = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
         targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
@@ -925,13 +931,29 @@ private fun NavPillItem(
     )
     Column(
         modifier = modifier
+            // Fill the whole 56 dp pill cell: a wrap-content Column left a 41 dp tall tap
+            // target, i.e. 7 dp below the Material 3 minimum and a dead strip above and below
+            // the icon. The caption is centred, so the visual result is unchanged.
+            .fillMaxHeight()
             .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onSelect)
-            .semantics { role = Role.Tab }
+            // `selectable` instead of `clickable`: a tab must announce *which* section is
+            // current (TalkBack/VoiceOver say «محدد»), and it gives the M3 tab semantics for
+            // free. A plain clickable tab reads as a button with no state.
+            .selectable(
+                selected = selected,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Tab,
+                onClick = onSelect,
+            )
             .testTag("nav-item-${destination.section.name}")
             .padding(vertical = 1.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(1.dp),
+        verticalArrangement = if (showLabel) {
+            Arrangement.spacedBy(1.dp, Alignment.CenterVertically)
+        } else {
+            Arrangement.Center
+        },
     ) {
         Box(
             modifier = Modifier
@@ -969,13 +991,15 @@ private fun NavPillItem(
                 }
             }
         }
-        Text(
-            text = destination.label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 10.sp),
-            color = contentColor,
-            maxLines = 2,
-            textAlign = TextAlign.Center,
-        )
+        if (showLabel) {
+            Text(
+                text = destination.label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 10.sp),
+                color = contentColor,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
