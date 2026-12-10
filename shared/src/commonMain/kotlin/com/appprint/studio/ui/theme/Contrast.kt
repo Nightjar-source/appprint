@@ -1,6 +1,7 @@
 package com.appprint.studio.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -50,12 +51,7 @@ fun requiredInkAlpha(
     if (contrastRatio(ink, background) < minContrast) return ceiling
     var a = floor
     while (a <= ceiling) {
-        val flattened = Color(
-            red = ink.red * a + background.red * (1f - a),
-            green = ink.green * a + background.green * (1f - a),
-            blue = ink.blue * a + background.blue * (1f - a),
-            alpha = 1f,
-        )
+        val flattened = ink.copy(alpha = a).compositeOver(background)
         if (contrastRatio(flattened, background) >= minContrast) return a
         a += 0.01f
     }

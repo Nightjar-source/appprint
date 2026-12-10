@@ -110,7 +110,10 @@ class GlassContrastTest {
             val alpha = requiredInkAlpha(ink, background)
             val effectiveInk = ink.copy(alpha = alpha).compositeOver(background)
             val ratio = contrastRatio(effectiveInk, background)
-            assertTrue(ratio >= 4.5f - 0.001f, "solved alpha=$alpha still only $ratio:1")
+            assertTrue(
+                ratio >= 4.5f - 0.001f,
+                "solved alpha=$alpha still only $ratio:1  (ink=$ink background=$background)",
+            )
             if (alpha > 0.5f) {
                 val weaker = ink.copy(alpha = alpha - 0.01f).compositeOver(background)
                 assertTrue(
