@@ -1,5 +1,7 @@
 package com.appprint.studio.ui.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -62,9 +64,54 @@ object StudioShapes {
 }
 
 /**
+ * M3 Expressive press-shape morph **for painted surfaces**.
+ *
+ * [pressMorph] only animates clip + squish; it cannot reshape a `.clip(…).background(…).border(…)`
+ * chain painted *before* it (pixels are already committed with the resting shape). This variant
+ * applies the animated `RoundedCornerShape(radius)` to `clip`, `background`, **and** `border`
+ * itself, correctly ordered, so container + hairline + content all morph together while pressed:
+ * full capsule at rest → rounded square (20 dp) pressed → springs back on release.
+ * Same `Motion` spring + squish as [pressMorph]; resting rendering is pixel-identical.
+ *
+ * @param borderColor hairline colour; `null` paints no outline (e.g. the `+` FAB which relies
+ *   on its shadow, matching its previous resting rendering).
+ */
+@Composable
+fun Modifier.pressMorphSurface(
+    interaction: InteractionSource,
+    backgroundColor: Color,
+    borderColor: Color? = null,
+    borderWidth: Dp = 1.dp,
+): Modifier {
+    val pressed by interaction.collectIsPressedAsState()
+    val radius by animateDpAsState(
+        targetValue = if (pressed) 20.dp else 100.dp,
+        animationSpec = Motion.defaultDp(),
+        label = "pressMorphSurfaceRadius",
+    )
+    val squish by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 620f),
+        label = "pressMorphSurfaceSquish",
+    )
+    val shape = RoundedCornerShape(radius)
+    return this
+        .graphicsLayer {
+            scaleX = squish
+            scaleY = 1f + (1f - squish) * 0.6f
+        }
+        .clip(shape)
+        .background(backgroundColor, shape)
+        .then(if (borderColor != null) Modifier.border(borderWidth, borderColor, shape) else Modifier)
+}
+
+/**
  * M3 Expressive button morph: a full capsule settles into a rounded square while pressed,
  * using the same water spring as the rest of the UI. Attach it alongside the button's own
  * interaction source so the shape reflects the real press state.
+ *
+ * NOTE: callers that paint `.clip + background + border` *before* this in the chain cannot get
+ * a press-shape morph (those pixels are already committed); use [pressMorphSurface] instead.
  */
 @Composable
 fun Modifier.pressMorph(interaction: InteractionSource): Modifier {

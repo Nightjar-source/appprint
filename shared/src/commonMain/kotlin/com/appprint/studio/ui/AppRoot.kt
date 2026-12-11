@@ -126,6 +126,7 @@ import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostCapsule
 import com.appprint.studio.ui.theme.pressMorph
+import com.appprint.studio.ui.theme.pressMorphSurface
 import com.appprint.studio.ui.theme.TabatiTheme
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
@@ -682,29 +683,28 @@ private fun CircleActionButton(
                     else -> Modifier
                 },
             )
-            .clip(StudioShapes.full)
-            .background(
-                when {
+            // Press-shape morph renders container + hairline + content inside one animated
+            // `RoundedCornerShape(radius)` (capsule → rounded square, spring back on release).
+            // The old `.clip + background + border(StudioShapes.full) + pressMorph` chain
+            // painted the resting shape first and could not morph it. Resting output unchanged.
+            .pressMorphSurface(
+                interaction = interaction,
+                backgroundColor = when {
                     solid -> animatedContainer
                     // Selection hint only — 18 % so it never reads as a solid block.
                     active -> animatedContainer.copy(alpha = 0.18f)
                     else -> androidx.compose.ui.graphics.Color.Transparent
                 },
-            )
-            .border(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(
+                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
                     alpha = when {
                         solid -> 0.35f
                         active -> 0.70f
                         else -> 0.45f
                     },
                 ),
-                StudioShapes.full,
             )
             // 1 dp ghost rim gives the transparent button its glass edge without any fill.
             .then(if (solid) Modifier else Modifier.ghostCapsule())
-            .pressMorph(interaction)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics { role = Role.Button; this.contentDescription = contentDescription },
@@ -771,9 +771,9 @@ private fun FloatingNavPill(
             modifier = Modifier
                 .size(56.dp)
                 .shadow(12.dp, StudioShapes.full, clip = false)
-                .clip(StudioShapes.full)
-                .background(scheme.primary)
-                .pressMorph(addInteraction)
+                // Same press-shape morph + squish as every other accented control; `+`→`−`
+                // happens inside the same springy container. `+`/`−` glyph also scales on press.
+                .pressMorphSurface(addInteraction, scheme.primary)
                 .pressScale(addInteraction)
                 .clickable(interactionSource = addInteraction, indication = null, onClick = onAdd)
                 .testTag("nav-add")
@@ -825,8 +825,8 @@ private fun FloatingNavPill(
                                     scaleY = 1f - stretch * 0.35f
                                 }
                                 .clip(StudioShapes.button)
-                                .background(scheme.secondaryContainer.copy(alpha = 0.92f))
-                                .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.button),
+                                .background(scheme.secondaryContainer)
+                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.40f), StudioShapes.button),
                         )
                         // Direction is pinned, never inherited: the placement below assumes it.
                         CompositionLocalProvider(LocalLayoutDirection provides dir) {
@@ -994,7 +994,13 @@ private fun NavPillItem(
         if (showLabel) {
             Text(
                 text = destination.label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 10.sp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 8.5.sp,
+                    // M3 active indicator emphasises icon + label; selected caption goes heavier
+                    // than the unselected ones instead of relying on colour alone.
+                    fontWeight = if (selected) FontWeight.Black else FontWeight.ExtraBold,
+                    lineHeight = 10.sp,
+                ),
                 color = contentColor,
                 maxLines = 2,
                 textAlign = TextAlign.Center,
@@ -1076,8 +1082,8 @@ private fun FloatingRail(
                             scaleX = 1f - stretch * 0.35f
                         }
                         .clip(StudioShapes.navigationIndicator)
-                        .background(scheme.secondaryContainer.copy(alpha = 0.92f))
-                        .border(1.dp, scheme.primary.copy(alpha = 0.08f), StudioShapes.navigationIndicator)
+                        .background(scheme.secondaryContainer)
+                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.40f), StudioShapes.navigationIndicator)
                         .align(Alignment.TopCenter),
                 )
                 Column(
