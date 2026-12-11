@@ -536,7 +536,7 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
                         tint = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.onSurface,
                         active = state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT,
                         modifier = Modifier.sharedElement(
-                            state = fitFlight,
+                            sharedContentState = fitFlight,
                             animatedVisibilityScope = branchScope,
                         ),
                     ) {
@@ -571,7 +571,7 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
                 container = scheme.surfaceContainerLow,
                 tint = scheme.onSurface,
                 modifier = Modifier.sharedElement(
-                    state = fitFlight,
+                    sharedContentState = fitFlight,
                     animatedVisibilityScope = this,
                 ),
             ) {
