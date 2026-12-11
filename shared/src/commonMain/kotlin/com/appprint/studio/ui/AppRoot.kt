@@ -970,14 +970,18 @@ private fun FloatingNavPill(
                         Constraints.fixed(indW.toInt(), indH.toInt()),
                     )
                     layout(items.width, items.height) {
-                        items.place(0, 0)
                         // Physical placement: no alignment, no RTL mirroring, no dp rounding.
                         // `place` only positions the child (no re-measure), so the spring is
                         // cheap while `getUnclippedBoundsInRoot()` still reports the real cell.
+                        // **Droplet first, items on top** — Compose draws later children over
+                        // earlier ones, and the capsule must sit *behind* the icon, not cover it
+                        // (verified against the generated screenshots: an opaque fill drawn last
+                        // swallowed the glyph entirely).
                         drop.place(
                             x = droplet.value.roundToInt(),
                             y = dropletY.value.roundToInt(),
                         )
+                        items.place(0, 0)
                     }
                 }
             }
