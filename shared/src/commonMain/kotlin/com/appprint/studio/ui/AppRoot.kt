@@ -323,6 +323,7 @@ fun AppRoot(
                             // Standalone FAB over the canvas (not over an app bar): keep fill.
                             solid = true,
                             elevated = true,
+                            modifier = Modifier.testTag("nav-add"),
                         ) {
                             MorphAddIcon(
                                 expanded = importMenuOpen,
@@ -673,6 +674,7 @@ private fun CircleActionButton(
     solid: Boolean = false,
     /** Toggled selection (e.g. «ملاءمة» FIT): a 18 % tonal hint, never a solid slab. */
     active: Boolean = false,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -681,6 +683,7 @@ private fun CircleActionButton(
     val animatedTint by animateColorAsState(tint, Motion.waterColor(), label = "circleTint")
     Box(
         modifier = Modifier
+            .then(modifier)
             .size(size)
             .then(
                 when {
@@ -837,12 +840,10 @@ private fun FloatingNavPill(
                                 .height(with(density) { indH.toDp() })
                                 .testTag("nav-droplet")
                                 .graphicsLayer {
-                                    // Draw-phase placement: reading the animation inside
-                                    // `layout {}` re-laid-out the whole pill (icons, badges,
-                                    // labels) on every frame — the «نتلة» felt while the
-                                    // indicator travels. A graphicsLayer translation is
-                                    // draw-only, so the same spring is now free of relayout.
-                                    translationX = droplet.value
+                                    // Stretch only: the spring *position* is applied by the
+                                    // physical `place()` below. Reading the animation inside a
+                                    // graphicsLayer would keep semantics bounds (tests + a11y)
+                                    // at the initial cell, so position must stay in layout.
                                     val speed = kotlin.math.abs(droplet.velocity)
                                     val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
                                     scaleX = 1f + stretch
@@ -878,10 +879,11 @@ private fun FloatingNavPill(
                     )
                     layout(items.width, items.height) {
                         items.place(0, 0)
-                        // The droplet is placed once at x=0 and translated in its graphicsLayer
-                        // (see above), so the spring never triggers a measured-layout pass.
+                        // Physical placement: no alignment, no RTL mirroring, no dp rounding.
+                        // `place` only positions the child (no re-measure), so the spring is
+                        // cheap while `getUnclippedBoundsInRoot()` still reports the real cell.
                         drop.place(
-                            x = 0,
+                            x = droplet.value.roundToInt(),
                             y = ((items.height - drop.height) / 2f).roundToInt(),
                         )
                     }
