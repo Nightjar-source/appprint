@@ -1,5 +1,6 @@
 package com.appprint.studio.ui.theme
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import kotlin.math.max
@@ -136,6 +137,65 @@ fun navIndicatorColors(
         .maxBy { worst(it) }
         .let { NavIndicatorColors(it, contrastingTextColor(it)) }
 }
+
+/**
+ * Ink pair resolved against the *live* glass body instead of the raw scheme.
+ *
+ * `rememberGlassAlpha` keeps the glass body dark enough (or light enough) for the scheme's
+ * semantic inks — but the body is an *animation* (`animateFloatAsState`) and the palette can
+ * change mid-flight (paper switch, photo import, wallpaper change). A surface that is one
+ * frame behind leaves the semantic ink at ~1.2:1 for a moment, and any component painted on
+ * an overlay (panel rows, chips, captions) can drift instead of following the body. Resolving
+ * the ink against the same composites the body actually takes closes that gap.
+ */
+data class GlassInks(val strong: Color, val muted: Color)
+
+/**
+ * The glass body the current composable is painted on, published by the panel/bar that owns
+ * the glass. `null` means "not on glass" — the raw scheme ink is already correct there.
+ */
+val LocalGlassInks = androidx.compose.runtime.staticCompositionLocalOf<GlassInks?> { null }
+
+/**
+ * [ink] if it clears [minContrast] on **every** body the glass can take; otherwise the pole
+ * (white or [ContrastSlate]) with the best worst-case ratio.
+ *
+ * The semantic ink is kept whenever it already passes, so brand hues are preserved; the pole is
+ * only used as the accessibility fallback for the case the body and the ink have drifted apart
+ * (dark Material You palette over a white sheet, light scheme over a dark photo).
+ */
+fun accessibleInk(ink: Color, bodies: List<Color>, minContrast: Float = 4.5f): Color {
+    if (bodies.isEmpty()) return ink
+    fun worst(c: Color): Float = bodies.minOf { contrastRatio(c, it) }
+    if (worst(ink) >= minContrast) return ink
+    return listOf(Color.White, ContrastSlate).maxBy { worst(it) }
+}
+
+/** Resolves both semantic inks of [scheme] against the glass bodies. */
+@Composable
+fun rememberGlassInks(
+    scheme: androidx.compose.material3.ColorScheme,
+    bodies: List<Color>,
+): GlassInks {
+    val on = scheme.onSurface
+    val variant = scheme.onSurfaceVariant
+    return androidx.compose.runtime.remember(on, variant, bodies) {
+        GlassInks(
+            strong = accessibleInk(on, bodies),
+            muted = accessibleInk(variant, bodies),
+        )
+    }
+}
+
+/** Headline/body ink for the glass currently behind this composable. */
+@Composable
+fun glassInk(): Color =
+    LocalGlassInks.current?.strong ?: androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+
+/** Secondary/caption ink for the glass currently behind this composable. */
+@Composable
+fun glassInkMuted(): Color =
+    LocalGlassInks.current?.muted ?: androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
 
 /**
  * [contrastingTextColor] for a translucent overlay: first flattens [overlay] over

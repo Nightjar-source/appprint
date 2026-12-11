@@ -404,7 +404,10 @@ fun AppRoot(
 
 // ---------------------------------------------------------- top bar
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.animation.ExperimentalSharedTransitionApi::class,
+)
 @Composable
 private fun FloatingTopBar(
     state: com.appprint.studio.ui.TabatiUiState,
@@ -418,13 +421,49 @@ private fun FloatingTopBar(
     onZoomToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // One shared-element host for the whole bar: the Fit/130 % control is the SAME button in
+    // both layouts — trailing at rest, inside the zoom cluster while editing. Previously it was
+    // destroyed on the right and recreated on the left (two holes, no travel). With a shared
+    // element it flies across the bar as one liquid surface, in either direction, RTL included.
+    androidx.compose.animation.SharedTransitionLayout(modifier = modifier) {
+        TopBarRow(
+            state = state,
+            onBackToSheet = onBackToSheet,
+            onCycleTheme = onCycleTheme,
+            onShare = onShare,
+            onExportPdf = onExportPdf,
+            onZoomIn = onZoomIn,
+            onZoomOut = onZoomOut,
+            onZoomFit = onZoomFit,
+            onZoomToggle = onZoomToggle,
+        )
+    }
+}
+
+@OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.animation.ExperimentalSharedTransitionApi::class,
+)
+@Composable
+private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
+    state: com.appprint.studio.ui.TabatiUiState,
+    onBackToSheet: () -> Unit,
+    onCycleTheme: () -> Unit,
+    onShare: () -> Unit,
+    onExportPdf: () -> Unit,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onZoomFit: () -> Unit,
+    onZoomToggle: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val isEditing = state.section != StudioSection.SHEET
     val barHeight = Chrome.topBarHeight()
     val actionTouch = remember { MutableInteractionSource() }
+    val fitFlight = rememberSharedContentState(key = "topbar-fit-flight")
 
     Row(
-        modifier = modifier
+        modifier = Modifier
             .widthIn(max = 1024.dp)
             .padding(start = Chrome.EdgeInset + cutoutStartPadding(), top = statusTopSafe() + Chrome.TopBarGapDp, end = Chrome.EdgeInset)
             .height(barHeight),
@@ -453,6 +492,9 @@ private fun FloatingTopBar(
             },
             label = "wordmark-zoom-morph",
         ) { editing ->
+            // Scope of this branch, captured so the Fit control can be a *shared element*
+            // between the two layouts (trailing ⇄ zoom cluster) instead of vanishing.
+            val branchScope: androidx.compose.animation.AnimatedVisibilityScope = this
             if (!editing) {
                 Row(
                     modifier = Modifier
@@ -493,6 +535,10 @@ private fun FloatingTopBar(
                         container = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.surfaceContainerLow,
                         tint = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.onSurface,
                         active = state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT,
+                        modifier = Modifier.sharedElement(
+                            state = fitFlight,
+                            animatedVisibilityScope = branchScope,
+                        ),
                     ) {
                         Icon(Icons.Filled.FitScreen, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
@@ -524,6 +570,10 @@ private fun FloatingTopBar(
                 size = 40.dp,
                 container = scheme.surfaceContainerLow,
                 tint = scheme.onSurface,
+                modifier = Modifier.sharedElement(
+                    state = fitFlight,
+                    animatedVisibilityScope = this,
+                ),
             ) {
                 // The Fit↔130% glyph springs through a small morph instead of a hard swap.
                 AnimatedContent(
@@ -775,6 +825,10 @@ private fun FloatingNavPill(
     val nav = remember(bodies, scheme.secondaryContainer) {
         navIndicatorColors(scheme.secondaryContainer, bodies)
     }
+    // Root-space measurements: the capsule hugs the real icon row and is placed in the pill's
+    // own coordinates, so a wrapped Arabic caption can never shift it off the glyph.
+    var containerTop by remember { mutableStateOf(0f) }
+    val iconBounds = remember { androidx.compose.runtime.mutableStateMapOf<Int, Rect>() }
 
     Row(
         modifier = modifier.fillMaxWidth().padding(
@@ -817,23 +871,55 @@ private fun FloatingNavPill(
             // other. (The old `offset { IntOffset(maxWidth - (i+1)*cellW) }` overlaid a
             // physical offset on a layout-aligned Box: in Arabic the droplet landed under the
             // mirror-image tab.)
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    // Root-space top of the pill: the indicator's y is measured from the live
+                    // icon row and converted into this container's coordinates.
+                    .onGloballyPositioned { containerTop = it.boundsInRoot().top },
+            ) {
                 val count = DESTINATIONS.size
                 val wPx = constraints.maxWidth.toFloat()
                 val hPx = constraints.maxHeight.toFloat()
                 val cellW = navCellWidthPx(count, wPx)
                 val gap = with(density) { 3.dp.toPx() }
-                val indW = (cellW - gap * 2f).coerceAtLeast(with(density) { 32.dp.toPx() })
-                val indH = (hPx - gap * 2f).coerceAtLeast(with(density) { 34.dp.toPx() })
+                // ══ M3 Expressive active indicator ══════════════════════════════════════
+                // The indicator is a capsule **behind the icon only** (≤ 56 dp wide), not a
+                // full-height block that replaces the whole tab cell. The old
+                // `cellW × (h − 6dp)` droplet painted the icon *and* the caption area, so the
+                // cell read as «فارغة ملونة» with the glyphs floating in a slab; the caption
+                // is now always on the glass, the icon sits on the fill. 26 dp = the 17 dp
+                // glyph + 4.5 dp of tonal padding on each side (the 32 dp M3 measure assumes
+                // a 24 dp icon), so it never reaches the caption's first line.
+                val indH = with(density) { 26.dp.toPx() }
+                    .coerceAtMost((hPx - gap * 2f).coerceAtLeast(with(density) { 22.dp.toPx() }))
+                val indW = (cellW - gap * 2f)
+                    .coerceAtMost(with(density) { 56.dp.toPx() })
+                    .coerceAtLeast(with(density) { 40.dp.toPx() })
+                    .coerceAtMost(cellW)
                 val targetX = navCellLeftPx(selectedIndex, count, wPx, rtl) + (cellW - indW) / 2f
+                // Vertical target follows the **measured** icon row, not a font-metric guess:
+                // «الورقة والترتيب» wraps to two lines while «الدليل» takes one, so the icon
+                // row (and therefore the capsule) sits a few dp higher on some tabs.
+                val iconRect = iconBounds[selectedIndex]
+                val targetY = if (iconRect != null) {
+                    (iconRect.center.y - containerTop - indH / 2f)
+                        .coerceIn(0f, (hPx - indH).coerceAtLeast(0f))
+                } else {
+                    ((hPx - indH) / 2f).coerceAtLeast(0f)
+                }
                 val droplet = remember { Animatable(targetX) }
+                val dropletY = remember { Animatable(targetY) }
                 LaunchedEffect(targetX) {
                     droplet.animateTo(targetX, Motion.navIndicator())
+                }
+                LaunchedEffect(targetY) {
+                    dropletY.animateTo(targetY, Motion.navIndicator())
                 }
                 val dir = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 Layout(
                     content = {
-                        // One liquid droplet filling the whole destination cell, icon + label.
+                        // One liquid droplet: a capsule hugging the icon, icon + caption on top.
                         Box(
                             modifier = Modifier
                                 .width(with(density) { indW.toDp() })
@@ -849,9 +935,9 @@ private fun FloatingNavPill(
                                     scaleX = 1f + stretch
                                     scaleY = 1f - stretch * 0.35f
                                 }
-                                .clip(StudioShapes.navigationIndicator)
+                                .clip(StudioShapes.full)
                                 .background(nav.fill)
-                                .border(1.dp, nav.ink.copy(alpha = 0.18f), StudioShapes.navigationIndicator),
+                                .border(1.dp, nav.ink.copy(alpha = 0.18f), StudioShapes.full),
                         )
                         // Direction is pinned, never inherited: the placement below assumes it.
                         CompositionLocalProvider(LocalLayoutDirection provides dir) {
@@ -859,13 +945,19 @@ private fun FloatingNavPill(
                                 modifier = Modifier.fillMaxSize(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                DESTINATIONS.forEach { destination ->
+                                DESTINATIONS.forEachIndexed { index, destination ->
                                     NavPillItem(
                                         destination = destination,
                                         selected = destination.section == current,
                                         badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
                                         onSelect = { onSelect(destination.section) },
                                         selectedInk = nav.ink,
+                                        labelInk = if (destination.section == current) {
+                                            com.appprint.studio.ui.theme.accessibleInk(scheme.onSurface, bodies)
+                                        } else {
+                                            com.appprint.studio.ui.theme.accessibleInk(scheme.onSurfaceVariant, bodies)
+                                        },
+                                        onIconBounds = { iconBounds[index] = it },
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -884,7 +976,7 @@ private fun FloatingNavPill(
                         // cheap while `getUnclippedBoundsInRoot()` still reports the real cell.
                         drop.place(
                             x = droplet.value.roundToInt(),
-                            y = ((items.height - drop.height) / 2f).roundToInt(),
+                            y = dropletY.value.roundToInt(),
                         )
                     }
                 }
@@ -941,6 +1033,10 @@ private fun NavPillItem(
     onSelect: () -> Unit,
     /** Ink solved against the droplet fill — white on a dark fill, slate on a light one. */
     selectedInk: androidx.compose.ui.graphics.Color,
+    /** Ink solved against the glass body — used by the caption and the unselected icon. */
+    labelInk: androidx.compose.ui.graphics.Color,
+    /** Live bounds of the icon row, so the parent can centre the capsule on it. */
+    onIconBounds: (Rect) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -949,10 +1045,17 @@ private fun NavPillItem(
     // untouched), so the visible caption is dropped instead of being cut in half.
     val showLabel = androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.25f
     val interaction = remember { MutableInteractionSource() }
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) selectedInk else scheme.onSurfaceVariant,
+    // Icon: on the droplet fill when selected. Caption: *always* on the glass, never on the
+    // fill — the capsule ends at the icon, which is exactly what M3 Expressive specifies.
+    val iconColor by animateColorAsState(
+        targetValue = if (selected) selectedInk else labelInk,
         animationSpec = Motion.waterColor(),
-        label = "pillContentColor",
+        label = "pillIconColor",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = labelInk,
+        animationSpec = Motion.waterColor(),
+        label = "pillLabelColor",
     )
     val iconScale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (selected) 1.10f else 1f,
@@ -988,13 +1091,14 @@ private fun NavPillItem(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(22.dp),
+                .height(22.dp)
+                .onGloballyPositioned { onIconBounds(it.boundsInRoot()) },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 destination.icon,
                 contentDescription = destination.label,
-                tint = contentColor,
+                tint = iconColor,
                 modifier = Modifier
                     .size(17.dp)
                     .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
@@ -1033,7 +1137,7 @@ private fun NavPillItem(
                     // cut at the pill's bottom edge.
                     lineHeight = 11.sp,
                 ),
-                color = contentColor,
+                color = labelColor,
                 maxLines = 2,
                 textAlign = TextAlign.Center,
             )
@@ -1069,16 +1173,17 @@ private fun FloatingRail(
         navIndicatorColors(scheme.secondaryContainer, bodies)
     }
     val cell = bounds[selectedIndex]
-    // Liquid droplet fills the measured rail cell on large screens too.
-    val indWPx = if (cell != null) (cell.width - with(density) { 6.dp.toPx() }).coerceAtLeast(with(density) { 36.dp.toPx() }) else with(density) { 56.dp.toPx() }
-    // 6 dp total inset on both axes (3 dp per side) — exactly the pill droplet's gap, so the
-    // rail and the phone pill render the *same* indicator, not two similar ones.
-    val indHPx = if (cell != null) (cell.height - with(density) { 6.dp.toPx() }).coerceAtLeast(with(density) { 28.dp.toPx() }) else with(density) { 32.dp.toPx() }
-    val indW = with(density) { indWPx.toDp() }
-    val indH = with(density) { indHPx.toDp() }
+    // ══ Same M3 Expressive indicator as the phone pill ═════════════════════════════════
+    // A 56 × 32 dp capsule centred on the icon row (the rail cell is 64 dp tall with 6 dp of
+    // padding above the icon box), never a full-cell slab: the caption stays on the glass.
+    val railCellW = if (cell != null) cell.width.toFloat() else with(density) { 88.dp.toPx() }
+    val indW = with(density) {
+        (railCellW - 8.dp.toPx()).coerceIn(44.dp.toPx(), 56.dp.toPx()).toDp()
+    }
+    val indH = 32.dp
     // Root coordinates stay glued to the selected cell even when the rail scrolls; no
     // double scroll subtraction, no RTL mirroring, no index math.
-    val targetY = if (cell != null) cell.top - containerRect.top + (cell.height - indHPx) / 2f else 0f
+    val targetY = if (cell != null) cell.top - containerRect.top + with(density) { 6.dp.toPx() } else 0f
     val droplet = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
     LaunchedEffect(selectedIndex, targetY, bounds.size, containerRect) {
@@ -1144,6 +1249,11 @@ private fun FloatingRail(
                             badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
                             onSelect = { onSelect(destination.section) },
                             selectedInk = nav.ink,
+                            labelInk = if (destination.section == current) {
+                                com.appprint.studio.ui.theme.accessibleInk(scheme.onSurface, bodies)
+                            } else {
+                                com.appprint.studio.ui.theme.accessibleInk(scheme.onSurfaceVariant, bodies)
+                            },
                             modifier = Modifier.onGloballyPositioned { bounds[index] = it.boundsInRoot() },
                         )
                     }
@@ -1165,14 +1275,20 @@ private fun RailItem(
     badge: String?,
     onSelect: () -> Unit,
     selectedInk: androidx.compose.ui.graphics.Color,
+    labelInk: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) selectedInk else scheme.onSurfaceVariant,
+    val iconColor by animateColorAsState(
+        targetValue = if (selected) selectedInk else labelInk,
         animationSpec = Motion.waterColor(),
-        label = "railColor",
+        label = "railIconColor",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = labelInk,
+        animationSpec = Motion.waterColor(),
+        label = "railLabelColor",
     )
     val iconScale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (selected) 1.10f else 1f,
@@ -1198,7 +1314,7 @@ private fun RailItem(
             Icon(
                 destination.icon,
                 contentDescription = destination.label,
-                tint = contentColor,
+                tint = iconColor,
                 modifier = Modifier
                     .size(22.dp)
                     .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
@@ -1226,7 +1342,7 @@ private fun RailItem(
         Text(
             text = destination.label,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold),
-            color = contentColor,
+            color = labelColor,
             textAlign = TextAlign.Center,
             maxLines = 2,
             modifier = Modifier.fillMaxWidth(),

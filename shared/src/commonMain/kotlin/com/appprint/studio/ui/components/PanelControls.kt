@@ -1,4 +1,4 @@
-﻿package com.appprint.studio.ui.components
+package com.appprint.studio.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,7 +44,6 @@ fun PanelSectionHeader(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -52,8 +51,11 @@ fun PanelSectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
+            // 12 sp, not 11: the thin Cairo strokes on near-white glass are what reads as
+            // «فاتح وغير واضح» even at a measured 8:1 — size, not hue, is the limit here.
+            fontSize = 12.sp,
             fontWeight = FontWeight.Black,
-            color = scheme.onSurfaceVariant,
+            color = com.appprint.studio.ui.theme.glassInk(),
             modifier = Modifier.weight(1f),
         )
         trailing?.invoke()
@@ -81,14 +83,14 @@ fun PanelSliderRow(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = scheme.onSurfaceVariant,
+                color = com.appprint.studio.ui.theme.glassInkMuted(),
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = valueText,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = scheme.onSurface,
+                color = com.appprint.studio.ui.theme.glassInk(),
             )
         }
         val sliderState = rememberSliderState(
@@ -131,9 +133,12 @@ fun PanelToggleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            // This row paints its own opaque `surfaceContainer`, so the panel's glass ink does
+            // not apply: the scheme's semantic pair already clears AA on that container on
+            // every palette, and using the glass ink here would invert on a dark paper.
             Text(
                 text = title,
-                fontSize = 12.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface,
             )

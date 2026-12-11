@@ -189,6 +189,18 @@ private fun PanelScaffold(
     // edge. No shadow, no opaque fill, no color block — the paper stays visible through it.
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
+    // The panel body is solved (floor 0.62) exactly like `panelGlass`, then every ink drawn on
+    // it is resolved against those composites: a dark dynamic palette over the white sheet, or
+    // a light scheme over a dark photo, can no longer produce pale-on-pale captions.
+    val glassBodies = com.appprint.studio.ui.theme.rememberGlassBodies(
+        scheme.surfaceContainerLow,
+        scheme,
+        floor = 0.62f,
+    )
+    val glassInks = com.appprint.studio.ui.theme.rememberGlassInks(scheme, glassBodies)
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.appprint.studio.ui.theme.LocalGlassInks provides glassInks,
+    ) {
     Column(
         modifier = Modifier
             // Wrap the content: the frame grows and shrinks with the section, smoothly.
@@ -211,6 +223,10 @@ private fun PanelScaffold(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
+                // The panel header is the most-reported faint line: it inherited the scheme's
+                // onSurface while the glass body can be on the other side of the luminance
+                // scale. The solved strong ink follows the *body*.
+                color = glassInks.strong,
                 modifier = Modifier.weight(1f),
             )
             if (state.cards.isNotEmpty()) {
@@ -270,6 +286,7 @@ private fun PanelScaffold(
                 Spacer(Modifier.height(bottomScrollInset))
             }
         }
+    }
     }
 }
 
@@ -558,6 +575,8 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 Text(
                     Str.experiment_desc,
                     style = MaterialTheme.typography.labelSmall,
+                    // The experiment card paints its own `surfaceContainer`, so the semantic
+                    // muted ink is correct here — the glass solver is for text on the glass.
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedButton(
@@ -603,7 +622,9 @@ private fun ModeChip(
             sub,
             style = MaterialTheme.typography.labelSmall,
             fontSize = 9.sp,
-            color = if (selected) scheme.onPrimary.copy(alpha = 0.85f) else scheme.onSurfaceVariant,
+            // Chip paints `surfaceContainerHigh`, so keep the semantic ink (AA on that
+            // container) instead of the glass ink solved for the panel body.
+            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
         )
     }
 }
@@ -686,7 +707,7 @@ private fun PaperSizeChip(preset: PaperPreset, sub: String, selected: Boolean, o
             // Explicitly tighter than the inherited 16 sp: Cairo's Arabic descenders were the
             // part that reached past the card's bottom edge.
             lineHeight = 12.sp,
-            color = if (selected) scheme.onPrimary.copy(alpha = 0.85f) else scheme.onSurfaceVariant,
+            color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
             maxLines = 1,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
@@ -771,7 +792,7 @@ fun CardsPanel(
                 Text(
                     Str.custom_card_hint,
                     fontSize = 11.sp,
-                    color = scheme.onSurfaceVariant,
+                    color = com.appprint.studio.ui.theme.glassInkMuted(),
                     lineHeight = 16.sp,
                 )
                 Button(
@@ -819,7 +840,7 @@ fun CardsPanel(
             Text(
                 Str.empty_title,
                 style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
+                color = com.appprint.studio.ui.theme.glassInkMuted(),
                 modifier = Modifier.padding(vertical = 24.dp),
             )
         } else {
@@ -931,6 +952,7 @@ private fun CardEditorRow(
             Text(
                 card.detectedLabel,
                 style = MaterialTheme.typography.labelSmall,
+                // Inside the card's own `surfaceContainer` row.
                 color = scheme.onSurfaceVariant,
             )
         }
@@ -1201,7 +1223,7 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     val density = LocalDensity.current
 
     PanelSectionHeader(Str.manual_crop)
-    Text(Str.manual_crop_hint, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    Text(Str.manual_crop_hint, style = MaterialTheme.typography.bodySmall, color = com.appprint.studio.ui.theme.glassInkMuted())
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -1388,6 +1410,7 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                     text = Str.cancel,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
+                    // Own `surfaceContainerLow` chip.
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier
                         .clip(StudioShapes.full)
@@ -1402,7 +1425,7 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             Text(
                 Str.enhance_no_image,
                 style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
+                color = com.appprint.studio.ui.theme.glassInkMuted(),
                 modifier = Modifier.padding(vertical = 32.dp),
             )
             return@PanelScaffold
@@ -2035,7 +2058,7 @@ private fun GuideLabelValue(label: String, value: String) {
             label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = com.appprint.studio.ui.theme.glassInkMuted(),
         )
         Text(
             value,
@@ -2054,7 +2077,7 @@ private fun GuideBullet(text: String) {
         Text(
             text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = com.appprint.studio.ui.theme.glassInkMuted(),
             lineHeight = 20.sp,
         )
     }
