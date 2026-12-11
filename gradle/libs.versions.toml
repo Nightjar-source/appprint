@@ -1,7 +1,19 @@
 # Version catalog — AppPrint (مطبعة البطاقات العراقية) · Kotlin Multiplatform
-# All versions re-audited on 2026-11-24 via klibs.io MCP (getLatestVersion) + Google Maven
-# metadata (AGP / AndroidX — not indexed on klibs) + developer.android.com (AGP↔Gradle matrix).
-# See DEPENDENCY_AUDIT.md. Nothing below has a newer *stable* release.
+# All versions re-audited on 2026-12-11 against Maven Central / Google Maven metadata +
+# klibs.io getLatestVersion. Nothing below has a newer *stable* release except the ones
+# documented as deliberately held (see the notes under each).
+#
+# Re-audit 2026-12-11 (the December 2026 stable wave):
+#  · Compose Multiplatform 1.13.0  — released 2026-12-01, latest, ACTIVE (plugin + ui-wasm-js
+#    + material3 1.13.0 artifacts all confirmed present on Maven Central).
+#  · haze 2.2.0                    — 2026-12-02, ADOPTED (perf + Android 12/12L fallback scrim
+#    + edgeOutline; the scrim is one of the «white/black glass» causes).
+#  · Kotlin 2.5.0                  — 2026-12-02, HELD: CMP 1.13.0 is built on Kotlin 2.4.20
+#    and 2.5.0 landed one day later; JetBrains has not published a 1.13.x for it. The Compose
+#    Gradle plugin's dependency-compatibility check is version-sensitive, so we stay on the
+#    newest 2.4.x (2.4.21) that 1.13.0 was verified against.
+#  · AGP 9.5.3                     — HELD: needs a newer Gradle wrapper than 9.4.1 and the
+#    AGP 9.5 API line; not part of this Compose bump.
 
 [versions]
 agp = "9.2.1"          # newest AGP line compatible with the untouched Gradle 9.4.1 wrapper (AGP 9.2.x ↔ Gradle 9.4.1)
@@ -24,7 +36,7 @@ coreSplashscreen = "1.2.0"
 datastore = "1.3.0"
 exifinterface = "1.4.2"   # androidx.exifinterface — EXIF orientation (stable on Google Maven, verified Nov 2026)  # Google Maven release
 material3Expressive = "1.13.0"  # org.jetbrains.compose.material3:material3 stable 1.13.0 (expressive APIs)
-haze = "2.1.0"  # dev.chrisbanes.haze — real backdrop blur/glass (Android/Desktop/iOS/Wasm)
+haze = "2.2.0"  # dev.chrisbanes.haze — real backdrop blur/glass (Android/Desktop/iOS/Wasm)
 playServicesAds = "25.5.0"  # com.google.android.gms:play-services-ads — latest stable on Google Maven (re-audited 2026-11-24)
 junit4 = "4.13.2"
 robolectric = "4.18.1"

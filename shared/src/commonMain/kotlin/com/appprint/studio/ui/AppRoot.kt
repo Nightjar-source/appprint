@@ -8,10 +8,12 @@ package com.appprint.studio.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -125,8 +127,10 @@ import com.appprint.studio.ui.strings.Str
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostCapsule
+import com.appprint.studio.ui.theme.navIndicatorColors
 import com.appprint.studio.ui.theme.pressMorph
 import com.appprint.studio.ui.theme.pressMorphSurface
+import com.appprint.studio.ui.theme.rememberGlassBodies
 import com.appprint.studio.ui.theme.TabatiTheme
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
@@ -451,7 +455,7 @@ private fun FloatingTopBar(
             if (!editing) {
                 Row(
                     modifier = Modifier
-                        .height(40.dp)
+                        .heightIn(min = 40.dp)
                         .liquidGlass(StudioShapes.full, elevation = 18.dp)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -472,7 +476,7 @@ private fun FloatingTopBar(
             } else {
                 Row(
                     modifier = Modifier
-                        .height(40.dp)
+                        .heightIn(min = 40.dp)
                         .clip(StudioShapes.full)
                         .padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -501,10 +505,17 @@ private fun FloatingTopBar(
         Spacer(Modifier.weight(1f))
 
         // Fit↔130% zoom toggle — fluid M3 Expressive appear/disappear alongside the wordmark.
+        // `expand/shrinkHorizontally` animate the *space* the button occupies; with fade+scale
+        // alone the reserved width collapsed in a single frame when editing started, which is
+        // the small horizontal jump felt while the PDF/share toolbar reshuffled.
         AnimatedVisibility(
             visible = !isEditing,
-            enter = fadeIn(Motion.effects()) + scaleIn(initialScale = 0.7f, animationSpec = Motion.default()),
-            exit = fadeOut(Motion.fast()) + scaleOut(targetScale = 0.7f, animationSpec = Motion.fast()),
+            enter = fadeIn(Motion.effects()) +
+                scaleIn(initialScale = 0.7f, animationSpec = Motion.default()) +
+                expandHorizontally(animationSpec = Motion.waterSize()),
+            exit = fadeOut(Motion.fast()) +
+                scaleOut(targetScale = 0.7f, animationSpec = Motion.fast()) +
+                shrinkHorizontally(animationSpec = Motion.waterSize()),
         ) {
             CircleActionButton(
                 onClick = onZoomToggle,
@@ -754,6 +765,13 @@ private fun FloatingNavPill(
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
+    // The droplet is painted on the pill's own glass, and the scheme may be wallpaper-derived
+    // (AppTheme.SYSTEM → Material You). Solve its fill + ink against the real body so it can
+    // never sit at 1.2:1 like M3's raw `secondaryContainer` does. Same helper on the rail.
+    val bodies = rememberGlassBodies(scheme.surfaceContainerLow, scheme)
+    val nav = remember(bodies, scheme.secondaryContainer) {
+        navIndicatorColors(scheme.secondaryContainer, bodies)
+    }
 
     Row(
         modifier = modifier.fillMaxWidth().padding(
@@ -819,14 +837,20 @@ private fun FloatingNavPill(
                                 .height(with(density) { indH.toDp() })
                                 .testTag("nav-droplet")
                                 .graphicsLayer {
+                                    // Draw-phase placement: reading the animation inside
+                                    // `layout {}` re-laid-out the whole pill (icons, badges,
+                                    // labels) on every frame — the «نتلة» felt while the
+                                    // indicator travels. A graphicsLayer translation is
+                                    // draw-only, so the same spring is now free of relayout.
+                                    translationX = droplet.value
                                     val speed = kotlin.math.abs(droplet.velocity)
                                     val stretch = (speed / 5200f).coerceIn(0f, 0.20f)
                                     scaleX = 1f + stretch
                                     scaleY = 1f - stretch * 0.35f
                                 }
-                                .clip(StudioShapes.button)
-                                .background(scheme.secondaryContainer)
-                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.40f), StudioShapes.button),
+                                .clip(StudioShapes.navigationIndicator)
+                                .background(nav.fill)
+                                .border(1.dp, nav.ink.copy(alpha = 0.18f), StudioShapes.navigationIndicator),
                         )
                         // Direction is pinned, never inherited: the placement below assumes it.
                         CompositionLocalProvider(LocalLayoutDirection provides dir) {
@@ -840,6 +864,7 @@ private fun FloatingNavPill(
                                         selected = destination.section == current,
                                         badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
                                         onSelect = { onSelect(destination.section) },
+                                        selectedInk = nav.ink,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -853,9 +878,10 @@ private fun FloatingNavPill(
                     )
                     layout(items.width, items.height) {
                         items.place(0, 0)
-                        // Physical placement: no alignment, no RTL mirroring, no dp rounding.
+                        // The droplet is placed once at x=0 and translated in its graphicsLayer
+                        // (see above), so the spring never triggers a measured-layout pass.
                         drop.place(
-                            x = droplet.value.roundToInt(),
+                            x = 0,
                             y = ((items.height - drop.height) / 2f).roundToInt(),
                         )
                     }
@@ -911,6 +937,8 @@ private fun NavPillItem(
     selected: Boolean,
     badge: String?,
     onSelect: () -> Unit,
+    /** Ink solved against the droplet fill — white on a dark fill, slate on a light one. */
+    selectedInk: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -920,7 +948,7 @@ private fun NavPillItem(
     val showLabel = androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.25f
     val interaction = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
-        targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        targetValue = if (selected) selectedInk else scheme.onSurfaceVariant,
         animationSpec = Motion.waterColor(),
         label = "pillContentColor",
     )
@@ -999,7 +1027,9 @@ private fun NavPillItem(
                     // M3 active indicator emphasises icon + label; selected caption goes heavier
                     // than the unselected ones instead of relying on colour alone.
                     fontWeight = if (selected) FontWeight.Black else FontWeight.ExtraBold,
-                    lineHeight = 10.sp,
+                    // 11 sp, not 10: Cairo's Arabic descenders (ـج/ر/و/ي) were the part being
+                    // cut at the pill's bottom edge.
+                    lineHeight = 11.sp,
                 ),
                 color = contentColor,
                 maxLines = 2,
@@ -1030,10 +1060,18 @@ private fun FloatingRail(
     val bounds = remember { mutableStateMapOf<Int, Rect>() }
     var containerRect by remember { mutableStateOf(Rect.Zero) }
     val selectedIndex = DESTINATIONS.indexOfFirst { it.section == current }.coerceAtLeast(0)
+    // Same solved indicator as the phone pill — one definition, identical rendering on
+    // compact / medium / expanded / foldable.
+    val bodies = rememberGlassBodies(scheme.surfaceContainerLow, scheme)
+    val nav = remember(bodies, scheme.secondaryContainer) {
+        navIndicatorColors(scheme.secondaryContainer, bodies)
+    }
     val cell = bounds[selectedIndex]
     // Liquid droplet fills the measured rail cell on large screens too.
     val indWPx = if (cell != null) (cell.width - with(density) { 6.dp.toPx() }).coerceAtLeast(with(density) { 36.dp.toPx() }) else with(density) { 56.dp.toPx() }
-    val indHPx = if (cell != null) (cell.height - with(density) { 4.dp.toPx() }).coerceAtLeast(with(density) { 28.dp.toPx() }) else with(density) { 32.dp.toPx() }
+    // 6 dp total inset on both axes (3 dp per side) — exactly the pill droplet's gap, so the
+    // rail and the phone pill render the *same* indicator, not two similar ones.
+    val indHPx = if (cell != null) (cell.height - with(density) { 6.dp.toPx() }).coerceAtLeast(with(density) { 28.dp.toPx() }) else with(density) { 32.dp.toPx() }
     val indW = with(density) { indWPx.toDp() }
     val indH = with(density) { indHPx.toDp() }
     // Root coordinates stay glued to the selected cell even when the rail scrolls; no
@@ -1082,8 +1120,8 @@ private fun FloatingRail(
                             scaleX = 1f - stretch * 0.35f
                         }
                         .clip(StudioShapes.navigationIndicator)
-                        .background(scheme.secondaryContainer)
-                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.40f), StudioShapes.navigationIndicator)
+                        .background(nav.fill)
+                        .border(1.dp, nav.ink.copy(alpha = 0.18f), StudioShapes.navigationIndicator)
                         .align(Alignment.TopCenter),
                 )
                 Column(
@@ -1103,6 +1141,7 @@ private fun FloatingRail(
                             selected = destination.section == current,
                             badge = if (destination.section == StudioSection.CARDS && cardsCount > 0) cardsCount.toString() else null,
                             onSelect = { onSelect(destination.section) },
+                            selectedInk = nav.ink,
                             modifier = Modifier.onGloballyPositioned { bounds[index] = it.boundsInRoot() },
                         )
                     }
@@ -1123,12 +1162,13 @@ private fun RailItem(
     selected: Boolean,
     badge: String?,
     onSelect: () -> Unit,
+    selectedInk: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
-        targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        targetValue = if (selected) selectedInk else scheme.onSurfaceVariant,
         animationSpec = Motion.waterColor(),
         label = "railColor",
     )

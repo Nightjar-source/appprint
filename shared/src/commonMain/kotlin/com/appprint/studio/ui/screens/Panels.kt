@@ -220,7 +220,7 @@ private fun PanelScaffold(
                     onClick = viewModel::arrangeSmart,
                     interactionSource = arrangeInteraction,
                     shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-                    modifier = Modifier.height(40.dp),
+                    modifier = Modifier.heightIn(min = 40.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -235,7 +235,7 @@ private fun PanelScaffold(
                 onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.SHEET) },
                 interactionSource = doneInteraction,
                 shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-                modifier = Modifier.height(40.dp),
+                modifier = Modifier.heightIn(min = 40.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
             ) {
                 Text(Str.done, fontWeight = FontWeight.Bold)
@@ -456,7 +456,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 Button(
                     onClick = viewModel::arrangeSmart,
                     shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-                    modifier = Modifier.weight(1f).height(44.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -470,7 +470,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     ),
-                    modifier = Modifier.weight(1f).height(44.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -486,7 +486,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth().height(40.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
             ) {
                 Icon(Icons.Filled.Dashboard, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer6()
@@ -564,7 +564,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                     onClick = viewModel::addSamples,
                     shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
                 ) {
                     Text(Str.demo_button, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 }
@@ -623,7 +623,10 @@ private fun PaperSizeChip(preset: PaperPreset, sub: String, selected: Boolean, o
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(86.dp)
+            // Was a hard 86 dp box: at any font scale above 1.0 the second line was painted
+            // past the bottom edge and the `.clip()` cut it in half («مخصص» showing a chopped
+            // sub-line). `heightIn(min = …)` keeps the design height and lets Arabic text grow.
+            .heightIn(min = 86.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
             .border(1.dp, if (selected) scheme.primary else scheme.outlineVariant, RoundedCornerShape(18.dp))
@@ -671,6 +674,7 @@ private fun PaperSizeChip(preset: PaperPreset, sub: String, selected: Boolean, o
             preset.label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.ExtraBold,
+            lineHeight = 18.sp,
             color = if (selected) scheme.onPrimary else scheme.onSurface,
             maxLines = 1,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -679,6 +683,9 @@ private fun PaperSizeChip(preset: PaperPreset, sub: String, selected: Boolean, o
             sub,
             style = MaterialTheme.typography.labelSmall,
             fontSize = 9.5.sp,
+            // Explicitly tighter than the inherited 16 sp: Cairo's Arabic descenders were the
+            // part that reached past the card's bottom edge.
+            lineHeight = 12.sp,
             color = if (selected) scheme.onPrimary.copy(alpha = 0.85f) else scheme.onSurfaceVariant,
             maxLines = 1,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -778,7 +785,7 @@ fun CardsPanel(
                         containerColor = scheme.primary,
                         contentColor = scheme.onPrimary,
                     ),
-                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
                 ) {
                     Text(Str.custom_card_create, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                 }
@@ -801,7 +808,7 @@ fun CardsPanel(
                         contentColor = scheme.onTertiaryContainer,
                     ),
                     shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-                    modifier = Modifier.height(30.dp),
+                    modifier = Modifier.heightIn(min = 30.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 ) {
                     Text(Str.clear_all, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
@@ -1135,7 +1142,9 @@ private fun TypeGridChip(type: CardType, active: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(86.dp)
+            // Same fix as PaperSizeChip: a hard 86 dp box chopped the second line at non-1.0
+            // font scales.
+            .heightIn(min = 86.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(if (active) scheme.primaryContainer else scheme.surfaceContainerHigh)
             .border(
@@ -1643,7 +1652,7 @@ fun BordersPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         Button(
             onClick = viewModel::toggleAllFrames,
             shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-            modifier = Modifier.fillMaxWidth().height(46.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
         ) {
             Icon(
                 if (allOff) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,

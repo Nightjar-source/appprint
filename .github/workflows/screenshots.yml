@@ -59,7 +59,7 @@ jobs:
       - name: Run Robolectric screenshot tests
         run: |
           set +e
-          ./gradlew :shared:testAndroidHostTest --tests "*StudioScreenshotTest*" --tests "*StudioInteractionTest*" --tests "*DropletGeometryTest*" --tests "*NavAccessibilityTest*" --console=plain --stacktrace > shots.log 2>&1
+          ./gradlew :shared:testAndroidHostTest --tests "*StudioScreenshotTest*" --tests "*WideScreenshotTest*" --tests "*StudioInteractionTest*" --tests "*DropletGeometryTest*" --tests "*NavAccessibilityTest*" --console=plain --stacktrace > shots.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
             echo "----- gradle errors -----"
@@ -101,7 +101,9 @@ jobs:
           fi
           mkdir -p screenshots
           cp -f shared/build/screenshots/*.png screenshots/ || true
-          ls -la screenshots/
+          mkdir -p screenshots/wide
+          cp -f shared/build/screenshots/wide/*.png screenshots/wide/ || true
+          ls -la screenshots/ screenshots/wide/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add screenshots/

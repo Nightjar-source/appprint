@@ -88,3 +88,23 @@ fun rememberGlassAlpha(
         requiredGlassAlpha(container, inks, backdrops, floor = floor)
     }
 }
+
+/**
+ * Every composite the glass body can actually take right now — one per backdrop, at the same
+ * opacity [rememberGlassAlpha] hands to `liquidGlass`. Anything painted *on top* of the glass
+ * (the navigation indicator, its icon and its label) is solved against this list so its
+ * contrast is measured against the real surface, not an assumed one.
+ */
+@Composable
+fun rememberGlassBodies(
+    container: Color,
+    scheme: ColorScheme,
+    floor: Float = 0.55f,
+): List<Color> {
+    val backdrops = glassBackdrops()
+    val inks = listOf(scheme.onSurface, scheme.onSurfaceVariant)
+    return remember(container, inks, backdrops, floor) {
+        val alpha = requiredGlassAlpha(container, inks, backdrops, floor = floor)
+        backdrops.map { glassComposite(container, it, alpha) }
+    }
+}

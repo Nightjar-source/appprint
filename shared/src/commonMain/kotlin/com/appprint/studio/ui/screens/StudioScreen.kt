@@ -499,7 +499,7 @@ private fun SheetPageBar(
                     selectedLabelColor = scheme.onPrimary,
                     selectedLeadingIconColor = scheme.onPrimary,
                 ),
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.heightIn(min = 36.dp),
             )
         }
 
@@ -524,7 +524,7 @@ private fun SheetPageBar(
                 onClick = onArrange,
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = PaddingValues(horizontal = 14.dp),
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.heightIn(min = 36.dp),
             ) {
                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.size(5.dp))
@@ -542,7 +542,7 @@ private fun SheetPageBar(
                     contentColor = scheme.onTertiaryContainer,
                 ),
                 contentPadding = PaddingValues(horizontal = 14.dp),
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.heightIn(min = 36.dp),
             ) {
                 Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.size(5.dp))

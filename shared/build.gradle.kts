@@ -1,6 +1,6 @@
 // Shared UI-free core + Compose Multiplatform UI shared by Android (shipping),
 // Desktop JVM (verification target) and iOS (targets declared; wire on macOS).
-// Follows the Compose Multiplatform 1.12 conventions (AGP 9 built-in Kotlin).
+// Follows the Compose Multiplatform 1.13 conventions (AGP 9 built-in Kotlin).
 import org.gradle.api.tasks.testing.Test
 
 plugins {
