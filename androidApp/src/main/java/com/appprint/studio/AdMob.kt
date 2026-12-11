@@ -24,18 +24,19 @@ import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
  *
  * TEST configuration only (until real AdMob units are issued):
  *  - App ID  : ca-app-pub-3940256099942544~3347511713 (Google's official Android test app)
- *  - Banner  : ca-app-pub-3940256099942544/6300978115 (Google's official test banner unit)
- *  - Interstitial : ca-app-pub-3940256099942544/6617462939 (Google's official test interstitial unit)
- *  - Rewarded : ca-app-pub-3940256099942544/6464366343 (Google's official test rewarded unit)
+ *  - Banner  : ca-app-pub-3940256099942544/6300978111 (Google's official fixed-size test banner unit)
+ *  - Interstitial : ca-app-pub-3940256099942544/1033173712 (Google's official test interstitial unit)
+ *  - Rewarded : ca-app-pub-3940256099942544/5224354917 (Google's official test rewarded unit)
+ *  Verified against https://developers.google.com/admob/android/test-ads (demo ad units).
  *
  * The real (production) App ID / ad unit ids replace these once the publisher account is
  * whitelisted by AdMob for this application.
  */
 object AdMob {
     const val TEST_APP_ID = "ca-app-pub-3940256099942544~3347511713"
-    const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/6300978115"
-    const val TEST_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-3940256099942544/6617462939"
-    const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/6464366343"
+    const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/6300978111"
+    const val TEST_INTERSTITIAL_AD_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
+    const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
 
     /** Banner height — exactly 48dp as required (inline adaptive, max height 48dp). */
     const val BANNER_HEIGHT_DP = 48
