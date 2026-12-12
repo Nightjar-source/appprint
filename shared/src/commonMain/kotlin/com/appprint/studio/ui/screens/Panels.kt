@@ -218,7 +218,13 @@ private fun PanelScaffold(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = panelTopInset)
             // One stable frame: when the section dispatcher owns the glass it skips this.
-            .then(if (LocalPanelFrame.current) panelGlass(outer, rimRadius = 48.dp) else Modifier),
+            .then(
+                if (LocalPanelFrame.current) {
+                    Modifier.panelGlass(outer, rimRadius = 48.dp)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         // Pinned header — the title stays put while settings scroll underneath.
         Row(
