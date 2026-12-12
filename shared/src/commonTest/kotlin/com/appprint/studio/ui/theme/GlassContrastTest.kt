@@ -55,6 +55,26 @@ class GlassContrastTest {
     }
 
     @Test
+    fun settings_glass_is_frosted_at_95_percent_and_keeps_aa() {
+        listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
+            val alpha = requiredGlassAlpha(container, inks, extremes, floor = GlassBodyCeiling)
+            assertTrue(
+                kotlin.math.abs(alpha - 0.95f) < 0.001f,
+                "settings body must be a 95 % frosted surface (got $alpha)",
+            )
+            extremes.forEach { backdrop ->
+                val body = glassComposite(container, backdrop, alpha)
+                inks.forEach { ink ->
+                    assertTrue(
+                        contrastRatio(ink, body) >= 4.5f,
+                        "ink on the 95 % settings body over $backdrop is under AA",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun solver_never_needs_more_than_its_ceiling() {
         listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
             val alpha = requiredGlassAlpha(container, inks, extremes, ceiling = 0.92f)

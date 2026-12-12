@@ -9,7 +9,6 @@ import com.appprint.studio.core.text.fmt
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -71,6 +70,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -96,6 +96,7 @@ import com.appprint.studio.ui.StudioSection
 import com.appprint.studio.ui.TabatiViewModel
 import com.appprint.studio.ui.components.Chrome
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
+import com.appprint.studio.ui.components.panelGlass
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.platform.PlatformBackHandler
 import com.appprint.studio.ui.strings.Str
@@ -203,9 +204,9 @@ fun StudioScreen(
                 ),
         ) {
             Box(
-                modifier = Modifier
-                    .width(floatingPanelWidth)
-                    .animateContentSize(animationSpec = Motion.waterSize()),
+                // No nested animateContentSize here: the section AnimatedContent's SizeTransform
+                // is the single owner of height changes (two springs fought and looked jerky).
+                modifier = Modifier.width(floatingPanelWidth),
             ) {
                 SectionHost(
                     state = state,
@@ -345,30 +346,46 @@ private fun SectionHost(
     onClearAllRequest: () -> Unit,
     onRequestSwap: (Long) -> Unit,
 ) {
-    // Switching tabs morphs the content instead of hard-cutting it.
-    AnimatedContent(
-        targetState = state.section,
-        transitionSpec = {
-            // Only a short water fade+drift: the panel geometry itself never changes size, so
-            // no square corner or shadow can flash between the outgoing and incoming sections.
-            (fadeIn(Motion.fast()) + slideInVertically(animationSpec = Motion.fastOffset()) { it / 60 } +
-                scaleIn(initialScale = 0.98f, animationSpec = Motion.fast())) togetherWith
-                (fadeOut(Motion.fast()) + slideOutVertically(animationSpec = Motion.fastOffset()) { -it / 60 } +
-                    scaleOut(targetScale = 0.98f, animationSpec = Motion.fast())) using
-                SizeTransform(false) { _, _ -> Motion.waterSize() }
-        },
-        modifier = Modifier.fillMaxWidth().clip(com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge),
-        contentAlignment = Alignment.TopStart,
-        label = "settingsSection",
-    ) { section ->
-        SectionPanel(
-            section = section,
-            state = state,
-            viewModel = viewModel,
-            onReplaceImage = onReplaceImage,
-            onClearAllRequest = onClearAllRequest,
-            onRequestSwap = onRequestSwap,
-        )
+    // One STABLE frosted frame for every settings section. It lives on the AnimatedContent
+    // container, which survives the swap; the panels inside skip their own frame. Previously
+    // two glass surfaces cross-faded on a white sheet, which read as a bright flash/jerk.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    CompositionLocalProvider(LocalPanelFrame provides false) {
+        AnimatedContent(
+            targetState = state.section,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                // LTR: forward enters from the right; Arabic mirrors it. A quarter-width
+                // directional glide + spring scale reads as liquid travel inside one window.
+                val sign = if (forward != rtl) 1 else -1
+                (fadeIn(Motion.effects()) +
+                    slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 4 } +
+                    scaleIn(initialScale = 0.965f, animationSpec = Motion.water())) togetherWith
+                    (fadeOut(Motion.effects()) +
+                        slideOutHorizontally(animationSpec = Motion.waterOffset()) { -sign * it / 4 } +
+                        scaleOut(targetScale = 0.965f, animationSpec = Motion.water())) using
+                    // clip = true: the outgoing panel cannot paint over the incoming one while
+                    // the height springs to its new value.
+                    SizeTransform(clip = true) { _, _ -> Motion.waterSize() }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .panelGlass(
+                    shape = com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge,
+                    rimRadius = 48.dp,
+                ),
+            contentAlignment = Alignment.TopStart,
+            label = "settingsSection",
+        ) { section ->
+            SectionPanel(
+                section = section,
+                state = state,
+                viewModel = viewModel,
+                onReplaceImage = onReplaceImage,
+                onClearAllRequest = onClearAllRequest,
+                onRequestSwap = onRequestSwap,
+            )
+        }
     }
 }
 
@@ -406,7 +423,6 @@ private fun SurfaceDrawer(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = Motion.waterSize())
             .padding(
                 start = Chrome.EdgeInset,
                 end = Chrome.EdgeInset,
@@ -503,11 +519,13 @@ private fun SheetPageBar(
             )
         }
 
-        // M3 filled-tonal icon button — add sheet.
+        // M3 Expressive filled-tonal icon button — add sheet. `IconButtonDefaults.shapes()`
+        // morphs the container on press (capsule → rounded square) and keeps the standard
+        // ripple/state layer, so the touch is always visible — no `indication = null` here.
         item(key = "add-sheet") {
             FilledTonalIconButton(
                 onClick = onAddSheet,
-                shape = CircleShape,
+                shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = scheme.secondaryContainer,
                     contentColor = scheme.onSecondaryContainer,

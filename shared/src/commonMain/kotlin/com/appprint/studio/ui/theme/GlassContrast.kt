@@ -30,6 +30,14 @@ object StudioBackdrop {
  */
 private const val GlassSheenWorstCase = 0.10f
 
+/**
+ * Maximum tint of a **settings** glass body: 95 % of the scheme container, so the frosted
+ * surface is decisive even above a pure-white sheet. The 24–36 dp blur still diffuses the
+ * sheet behind it; only 5 % of the backdrop comes through, which is what makes captions read
+ * as text on a surface instead of text on paper.
+ */
+const val GlassBodyCeiling = 0.95f
+
 /** The tinted glass body over [backdrop], including the sheen's worst-case contribution. */
 fun glassComposite(container: Color, backdrop: Color, alpha: Float): Color {
     val tinted = container.copy(alpha = alpha).compositeOver(backdrop)
@@ -51,7 +59,7 @@ fun requiredGlassAlpha(
     backdrops: List<Color>,
     minContrast: Float = 4.5f,
     floor: Float = 0.55f,
-    ceiling: Float = 0.92f,
+    ceiling: Float = GlassBodyCeiling,
 ): Float {
     var alpha = floor
     while (alpha <= ceiling) {

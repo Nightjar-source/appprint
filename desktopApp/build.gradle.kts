@@ -24,13 +24,16 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
             )
             packageName = "AppPrint"
-            packageVersion = "2.1.116"
+            packageVersion = "2.1.117"
             // jpackage/MSI metadata must stay ASCII: non-ASCII values break
             // jpackage's args-file decoding on GitHub-hosted Windows runners.
             description = "AppPrint Studio"
             vendor = "Nightjar"
             copyright = "Copyright 2026 Nightjar"
             windows {
+                // One branded .ico for the EXE, MSI, Start-menu entry, desktop shortcut and
+                // taskbar. Multi-resolution (16..256 px) so nothing is blurred in the shell.
+                icon = File("icons/AppPrint.ico")
                 menuGroup = "AppPrint"
                 // Must be a valid 8-4-4-4-12 hexadecimal UUID; jpackage/MSI rejects anything else.
                 upgradeUuid = "8F3C2A1E-6D4B-4F0A-9C21-2026AABBCCDD"

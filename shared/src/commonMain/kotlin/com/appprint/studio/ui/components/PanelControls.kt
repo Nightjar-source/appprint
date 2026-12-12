@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -128,7 +129,13 @@ fun PanelToggleRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(scheme.surfaceContainer)
-            .clickable(interactionSource = interaction, indication = null, onClick = { onCheckedChange(!checked) })
+            // M3 Expressive touch feedback: the row is a real interactive surface, so it keeps
+            // the shared interaction source and a clipped ripple instead of a dead tap area.
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(color = scheme.onSurface.copy(alpha = 0.18f)),
+                onClick = { onCheckedChange(!checked) },
+            )
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

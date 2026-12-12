@@ -49,7 +49,7 @@ data class TabatiUiState(
     val cards: List<CardItem> = emptyList(),
     val selectedCardId: Long? = null,
     val activePage: Int = 0,
-    /** Extra explicitly-added empty sheets kept until removed. */
+    /** Minimum TOTAL page count requested by the user; combined with card pages via max(). */
     val forcedPages: Int = 0,
     /** Zoom mode for the canvas: FIT (auto) or MANUAL (percent). */
     val zoomMode: ZoomMode = ZoomMode.FIT,
@@ -73,6 +73,23 @@ data class TabatiUiState(
 
 enum class ZoomMode { FIT, MANUAL }
 enum class EnhanceScope { SINGLE, ALL }
+
+/**
+ * Pure page arithmetic used by the `+` button.
+ *
+ * `pageCount = max(cardPages, forcedPages)`, so incrementing `forcedPages` by one is **not**
+ * the same as adding a page: with one card on page 0 the first tap went from `forcedPages 0→1`
+ * while `pageCount` stayed `max(1,1) = 1` — the sheet only appeared on the second tap. Setting
+ * the minimum to `pageCount + 1` guarantees exactly one new page on **every** tap.
+ */
+internal fun TabatiUiState.withAddedSheet(): TabatiUiState {
+    val addedPageIndex = pageCount
+    return copy(
+        forcedPages = pageCount + 1,
+        activePage = addedPageIndex,
+        toast = TabatiToast(Str.new_sheet),
+    )
+}
 
 /**
  * «طبعتي — استوديو الطباعة الذكي» — حالة التطبيق كاملة.
@@ -428,10 +445,7 @@ class TabatiViewModel : ViewModel() {
 
     fun addSheet() {
         pushUndo()
-        _state.update {
-            val next = it.pageCount
-            it.copy(forcedPages = it.forcedPages + 1, activePage = next, toast = TabatiToast(Str.new_sheet))
-        }
+        _state.update { it.withAddedSheet() }
     }
 
     // ------------------------------------------------------------------ selection & editing

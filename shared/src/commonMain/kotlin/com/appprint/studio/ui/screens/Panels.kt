@@ -142,6 +142,7 @@ import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.panelGlass
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.strings.Str
+import com.appprint.studio.ui.theme.GlassBodyCeiling
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.contrastingTextColor
@@ -151,6 +152,13 @@ import kotlin.math.abs
 /**
  * Editing panels — the design's five tabs, ported literally from the HTML.
  */
+
+/**
+ * `false` while a settings section is swapping: the single glass frame lives on the
+ * stable `AnimatedContent` container, so two frosted panels cannot cross-fade (which read as
+ * a white/colour flash on a light sheet).
+ */
+internal val LocalPanelFrame = androidx.compose.runtime.staticCompositionLocalOf { true }
 
 @Composable
 private fun PanelScaffold(
@@ -189,13 +197,13 @@ private fun PanelScaffold(
     // edge. No shadow, no opaque fill, no color block — the paper stays visible through it.
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
-    // The panel body is solved (floor 0.62) exactly like `panelGlass`, then every ink drawn on
-    // it is resolved against those composites: a dark dynamic palette over the white sheet, or
-    // a light scheme over a dark photo, can no longer produce pale-on-pale captions.
+    // The panel body is frosted at 95 % exactly like `panelGlass`, then every ink drawn on it
+    // is resolved against those composites: a dark dynamic palette over the white sheet, or a
+    // light scheme over a dark photo, can no longer produce pale-on-pale captions.
     val glassBodies = com.appprint.studio.ui.theme.rememberGlassBodies(
         scheme.surfaceContainerLow,
         scheme,
-        floor = 0.62f,
+        floor = GlassBodyCeiling,
     )
     val glassInks = com.appprint.studio.ui.theme.rememberGlassInks(scheme, glassBodies)
     androidx.compose.runtime.CompositionLocalProvider(
@@ -209,7 +217,8 @@ private fun PanelScaffold(
             .animateContentSize(animationSpec = Motion.waterSize())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = panelTopInset)
-            .panelGlass(outer, rimRadius = 48.dp),
+            // One stable frame: when the section dispatcher owns the glass it skips this.
+            .then(if (LocalPanelFrame.current) panelGlass(outer, rimRadius = 48.dp) else Modifier),
     ) {
         // Pinned header — the title stays put while settings scroll underneath.
         Row(

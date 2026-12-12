@@ -76,6 +76,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -850,7 +851,12 @@ private fun FloatingNavPill(
                 // happens inside the same springy container. `+`/`−` glyph also scales on press.
                 .pressMorphSurface(addInteraction, scheme.primary)
                 .pressScale(addInteraction)
-                .clickable(interactionSource = addInteraction, indication = null, onClick = onAdd)
+                // Visible M3 touch feedback on the accented `+`: clipped ripple + press morph.
+                .clickable(
+                    interactionSource = addInteraction,
+                    indication = ripple(color = scheme.onPrimary.copy(alpha = 0.28f)),
+                    onClick = onAdd,
+                )
                 .testTag("nav-add")
                 .semantics { role = Role.Button; contentDescription = Str.add_images },
             contentAlignment = Alignment.Center,

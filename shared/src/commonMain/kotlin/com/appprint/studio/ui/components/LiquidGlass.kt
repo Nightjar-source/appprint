@@ -22,6 +22,7 @@ import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostCapsule
 import com.appprint.studio.ui.theme.ghostRim
+import com.appprint.studio.ui.theme.GlassBodyCeiling
 import com.appprint.studio.ui.theme.rememberGlassAlpha
 
 /**
@@ -62,7 +63,9 @@ fun Modifier.liquidGlass(
     )
     val alpha = tintAlpha ?: animated
     val style = HazeBlurStyle {
-        blurRadius(24.dp)
+        // Stronger diffusion than the original 24 dp: the chrome reads as frosted water,
+        // never as a translucent sheet with text floating over the paper.
+        blurRadius(32.dp)
         backgroundColor(container.copy(alpha = alpha))
         noiseFactor(0f)
     }
@@ -113,7 +116,10 @@ fun Modifier.panelGlass(
 ): Modifier {
     val haze = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
-    val required = rememberGlassAlpha(tint, scheme, floor = 0.62f)
+    // «النص على الخلفية البيضاء»: the settings body is frosted at 95 % (not 62 %), so its ink
+    // is resolved against a stable, decisive surface. `requiredGlassAlpha` still guards AA and
+    // the 36 dp blur keeps the real glass diffusion instead of a flat opaque rectangle.
+    val required = rememberGlassAlpha(tint, scheme, floor = GlassBodyCeiling)
     val animated by animateFloatAsState(
         targetValue = tintAlpha ?: required,
         animationSpec = Motion.water(),
@@ -122,7 +128,7 @@ fun Modifier.panelGlass(
     val alpha = tintAlpha ?: animated
     val glassTint = tint.copy(alpha = alpha)
     val style = HazeBlurStyle {
-        blurRadius(26.dp)
+        blurRadius(36.dp)
         backgroundColor(glassTint)
         noiseFactor(0f)
     }
