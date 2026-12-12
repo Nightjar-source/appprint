@@ -33,7 +33,7 @@ compose.desktop {
             windows {
                 // One branded .ico for the EXE, MSI, Start-menu entry, desktop shortcut and
                 // taskbar. Multi-resolution (16..256 px) so nothing is blurred in the shell.
-                icon = File("icons/AppPrint.ico")
+                iconFile.set(project.file("icons/AppPrint.ico"))
                 menuGroup = "AppPrint"
                 // Must be a valid 8-4-4-4-12 hexadecimal UUID; jpackage/MSI rejects anything else.
                 upgradeUuid = "8F3C2A1E-6D4B-4F0A-9C21-2026AABBCCDD"
