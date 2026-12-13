@@ -99,7 +99,8 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -979,22 +980,21 @@ private fun FloatingNavPill(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .pointerInput(count, wPx, rtl) {
-                                        awaitPointerEventScope {
-                                            while (true) {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false)
+                                            dragXPx = down.position.x.coerceIn(0f, size.width.toFloat())
+                                            down.consume()
+                                            do {
                                                 val event = awaitPointerEvent()
-                                                val change = event.changes.firstOrNull() ?: continue
+                                                val change = event.changes.firstOrNull() ?: break
                                                 val posX = change.position.x.coerceIn(0f, size.width.toFloat())
-                                                if (change.pressed) {
-                                                    dragXPx = posX
-                                                    // consume so the gesture stays in the bar
-                                                    change.consume()
-                                                } else {
-                                                    val releasedX = dragXPx ?: posX
-                                                    val idx = ((releasedX / safeCellW).toInt()).coerceIn(0, count - 1)
-                                                    dragXPx = null
-                                                    onSelect(DESTINATIONS[idx].section)
-                                                }
-                                            }
+                                                dragXPx = posX
+                                                if (change.pressed) change.consume()
+                                            } while (event.changes.any { it.pressed })
+                                            val releasedX = dragXPx ?: down.position.x.coerceIn(0f, size.width.toFloat())
+                                            val idx = ((releasedX / safeCellW).toInt()).coerceIn(0, count - 1)
+                                            dragXPx = null
+                                            onSelect(DESTINATIONS[idx].section)
                                         }
                                     },
                                 verticalAlignment = Alignment.CenterVertically,
