@@ -99,11 +99,15 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -903,11 +907,25 @@ private fun FloatingNavPill(
                     .coerceAtMost(with(density) { 56.dp.toPx() })
                     .coerceAtLeast(with(density) { 40.dp.toPx() })
                     .coerceAtMost(cellW)
-                val targetX = navCellLeftPx(selectedIndex, count, wPx, rtl) + (cellW - indW) / 2f
+                var dragXPx by remember { mutableStateOf<Float?>(null) }
+                val safeCellW = cellW.coerceAtLeast(1f)
+                val displayIndex = if (dragXPx != null) {
+                    ((dragXPx!! / safeCellW).toInt()).coerceIn(0, count - 1)
+                } else {
+                    selectedIndex
+                }
+                val targetX = if (dragXPx != null) {
+                    val raw = dragXPx!! - indW / 2f
+                    val minX = navCellLeftPx(0, count, wPx, rtl) + (cellW - indW) / 2f
+                    val maxX = navCellLeftPx(count - 1, count, wPx, rtl) + (cellW - indW) / 2f
+                    raw.coerceIn(minOf(minX, maxX), maxOf(minX, maxX))
+                } else {
+                    navCellLeftPx(selectedIndex, count, wPx, rtl) + (cellW - indW) / 2f
+                }
                 // Vertical target follows the **measured** icon row, not a font-metric guess:
                 // «الورقة والترتيب» wraps to two lines while «الدليل» takes one, so the icon
                 // row (and therefore the capsule) sits a few dp higher on some tabs.
-                val iconRect = iconBounds[selectedIndex]
+                val iconRect = iconBounds[displayIndex] ?: iconBounds[selectedIndex]
                 val targetY = if (iconRect != null) {
                     (iconRect.center.y - containerTop - indH / 2f)
                         .coerceIn(0f, (hPx - indH).coerceAtLeast(0f))
@@ -917,10 +935,20 @@ private fun FloatingNavPill(
                 val droplet = remember { Animatable(targetX) }
                 val dropletY = remember { Animatable(targetY) }
                 LaunchedEffect(targetX) {
-                    droplet.animateTo(targetX, Motion.navIndicator())
+                    // While dragging the indicator follows the finger with a fast spring; on release
+                    // it settles to the selected cell with the liquid M3 spring.
+                    if (dragXPx != null) {
+                        droplet.animateTo(targetX, Motion.fast())
+                    } else {
+                        droplet.animateTo(targetX, Motion.navIndicator())
+                    }
                 }
                 LaunchedEffect(targetY) {
-                    dropletY.animateTo(targetY, Motion.navIndicator())
+                    if (dragXPx != null) {
+                        dropletY.animateTo(targetY, Motion.fast())
+                    } else {
+                        dropletY.animateTo(targetY, Motion.navIndicator())
+                    }
                 }
                 val dir = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 Layout(
@@ -948,7 +976,27 @@ private fun FloatingNavPill(
                         // Direction is pinned, never inherited: the placement below assumes it.
                         CompositionLocalProvider(LocalLayoutDirection provides dir) {
                             Row(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(count, wPx, rtl) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                val change = event.changes.firstOrNull() ?: continue
+                                                val posX = change.position.x.coerceIn(0f, size.width.toFloat())
+                                                if (change.pressed) {
+                                                    dragXPx = posX
+                                                    // consume so the gesture stays in the bar
+                                                    change.consume()
+                                                } else {
+                                                    val releasedX = dragXPx ?: posX
+                                                    val idx = ((releasedX / safeCellW).toInt()).coerceIn(0, count - 1)
+                                                    dragXPx = null
+                                                    onSelect(DESTINATIONS[idx].section)
+                                                }
+                                            }
+                                        }
+                                    },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 DESTINATIONS.forEachIndexed { index, destination ->
@@ -1054,7 +1102,6 @@ private fun NavPillItem(
     // mid-glyph. Above 1.25x the icon carries the tab on its own (the accessibility label is
     // untouched), so the visible caption is dropped instead of being cut in half.
     val showLabel = androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.25f
-    val interaction = remember { MutableInteractionSource() }
     // Icon: on the droplet fill when selected. Caption: *always* on the glass, never on the
     // fill — the capsule ends at the icon, which is exactly what M3 Expressive specifies.
     val iconColor by animateColorAsState(
@@ -1078,17 +1125,13 @@ private fun NavPillItem(
             // target, i.e. 7 dp below the Material 3 minimum and a dead strip above and below
             // the icon. The caption is centred, so the visual result is unchanged.
             .fillMaxHeight()
-            .pressScale(interaction)
-            // `selectable` instead of `clickable`: a tab must announce *which* section is
-            // current (TalkBack/VoiceOver say «محدد»), and it gives the M3 tab semantics for
-            // free. A plain clickable tab reads as a button with no state.
-            .selectable(
-                selected = selected,
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Tab,
-                onClick = onSelect,
-            )
+            // Selection/tap is handled by the parent bar pointerInput (caliq5-style liquid
+            // drag + tap). Keep semantics so TalkBack announces the tab state and can activate it.
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+                onClick(label = destination.label, action = { onSelect(); true })
+            }
             .testTag("nav-item-${destination.section.name}")
             .padding(vertical = 1.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

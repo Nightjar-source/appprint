@@ -488,21 +488,22 @@ private fun SheetPageBar(
                 },
                 trailingIcon = if (state.pageCount > 1) {
                     {
-                        // Clear, accessible delete-X: 28dp hit area + tinted disc, not a tiny 13dp glyph.
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(scheme.errorContainer.copy(alpha = 0.92f))
-                                .border(1.dp, scheme.error.copy(alpha = 0.35f), CircleShape)
-                                .clickable { onRequestDelete(page) }
-                                .semantics {
-                                    role = Role.Button
-                                    contentDescription = "حذف الورقة"
-                                },
-                            contentAlignment = Alignment.Center,
+                        // M3 Expressive close affordance: shape-morphing icon button with clear touch
+                        // feedback (not a static tinted disc).
+                        FilledTonalIconButton(
+                            onClick = { onRequestDelete(page) },
+                            modifier = Modifier.size(28.dp),
+                            shapes = IconButtonDefaults.shapes(),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = scheme.errorContainer,
+                                contentColor = scheme.onErrorContainer,
+                            ),
                         ) {
-                            Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp), tint = scheme.onErrorContainer)
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "حذف الورقة",
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
                     }
                 } else null,
