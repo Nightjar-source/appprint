@@ -65,7 +65,7 @@ fun Modifier.liquidGlass(
     val style = HazeBlurStyle {
         // Strong diffusion: the chrome reads as frosted water, never as a translucent sheet
         // with text floating over the paper.
-        blurRadius(40.dp)
+        blurRadius(95.dp)
         backgroundColor(container.copy(alpha = alpha))
         noiseFactor(0f)
     }
@@ -129,7 +129,7 @@ fun Modifier.panelGlass(
     val glassTint = tint.copy(alpha = alpha)
     val style = HazeBlurStyle {
         // Heavy blur so the paper/photo never reads through as text noise.
-        blurRadius(48.dp)
+        blurRadius(95.dp)
         backgroundColor(glassTint)
         noiseFactor(0f)
     }

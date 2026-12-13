@@ -355,15 +355,16 @@ private fun SectionHost(
             targetState = state.section,
             transitionSpec = {
                 val forward = targetState.ordinal > initialState.ordinal
-                // LTR: forward enters from the right; Arabic mirrors it. A quarter-width
-                // directional glide + spring scale reads as liquid travel inside one window.
+                // LTR: forward enters from the right; Arabic mirrors it. Liquid travel inside
+                // the SAME glass frame (no frame cross-fade). Keep alpha high to avoid a blank
+                // flash — the motion is the slide + spring scale, not a fade-to-empty.
                 val sign = if (forward != rtl) 1 else -1
-                (fadeIn(Motion.effects()) +
-                    slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 4 } +
-                    scaleIn(initialScale = 0.965f, animationSpec = Motion.water())) togetherWith
-                    (fadeOut(Motion.effects()) +
-                        slideOutHorizontally(animationSpec = Motion.waterOffset()) { -sign * it / 4 } +
-                        scaleOut(targetScale = 0.965f, animationSpec = Motion.water())) using
+                (fadeIn(animationSpec = Motion.water(), initialAlpha = 0.65f) +
+                    slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 3 } +
+                    scaleIn(initialScale = 0.92f, animationSpec = Motion.water())) togetherWith
+                    (fadeOut(animationSpec = Motion.water(), targetAlpha = 0.65f) +
+                        slideOutHorizontally(animationSpec = Motion.waterOffset()) { -sign * it / 3 } +
+                        scaleOut(targetScale = 0.92f, animationSpec = Motion.water())) using
                     // clip = true: the outgoing panel cannot paint over the incoming one while
                     // the height springs to its new value.
                     SizeTransform(clip = true) { _, _ -> Motion.waterSize() }
