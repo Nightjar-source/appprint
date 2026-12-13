@@ -256,8 +256,16 @@ fun QuickActionsSheet(
                     color = scheme.onSurfaceVariant,
                 )
             }
-            androidx.compose.material3.IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(18.dp))
+            androidx.compose.material3.FilledTonalIconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(40.dp),
+                shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+                colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = scheme.surfaceContainerHighest,
+                    contentColor = scheme.onSurface,
+                ),
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(20.dp))
             }
         }
 

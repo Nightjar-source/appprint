@@ -911,7 +911,8 @@ private fun FloatingNavPill(
                 var dragXPx by remember { mutableStateOf<Float?>(null) }
                 val safeCellW = cellW.coerceAtLeast(1f)
                 val displayIndex = if (dragXPx != null) {
-                    ((dragXPx!! / safeCellW).toInt()).coerceIn(0, count - 1)
+                    val slot = ((dragXPx!! / safeCellW).toInt()).coerceIn(0, count - 1)
+                    if (rtl) count - 1 - slot else slot
                 } else {
                     selectedIndex
                 }
@@ -992,7 +993,10 @@ private fun FloatingNavPill(
                                                 if (change.pressed) change.consume()
                                             } while (event.changes.any { it.pressed })
                                             val releasedX = dragXPx ?: down.position.x.coerceIn(0f, size.width.toFloat())
-                                            val idx = ((releasedX / safeCellW).toInt()).coerceIn(0, count - 1)
+                                            // Physical left-to-right slot -> destination index. In RTL the Row
+                                            // lays out index 0 at the rightmost, so the visual order is mirrored.
+                                            val slot = ((releasedX / safeCellW).toInt()).coerceIn(0, count - 1)
+                                            val idx = if (rtl) count - 1 - slot else slot
                                             dragXPx = null
                                             onSelect(DESTINATIONS[idx].section)
                                         }
@@ -1234,16 +1238,27 @@ private fun FloatingRail(
         (railCellW - 8.dp.toPx()).coerceIn(44.dp.toPx(), 56.dp.toPx()).toDp()
     }
     val indH = 32.dp
+    val indHPx = with(density) { indH.toPx() }
     // Root coordinates stay glued to the selected cell even when the rail scrolls; no
     // double scroll subtraction, no RTL mirroring, no index math.
-    val targetY = if (cell != null) cell.top - containerRect.top + with(density) { 6.dp.toPx() } else 0f
+    val selectedY = if (cell != null) cell.top - containerRect.top + with(density) { 6.dp.toPx() } else 0f
+    // Vertical drag-follow (caliq5-style): while dragging the droplet tracks the finger in
+    // container-local coordinates; on release we select the destination under the finger.
+    var dragY by remember { mutableStateOf<Float?>(null) }
+    val targetY = if (dragY != null) {
+        (dragY!! - indHPx / 2f).coerceIn(0f, (containerRect.height - indHPx).coerceAtLeast(0f))
+    } else {
+        selectedY
+    }
     val droplet = remember { Animatable(0f) }
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedIndex, targetY, bounds.size, containerRect) {
-        if (bounds.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(selectedIndex, targetY, bounds.size, containerRect, dragY != null) {
+        if (bounds.isEmpty() && dragY == null) return@LaunchedEffect
         if (!placed) {
             droplet.snapTo(targetY)
             placed = true
+        } else if (dragY != null) {
+            droplet.animateTo(targetY, Motion.fast())
         } else {
             droplet.animateTo(targetY, Motion.navIndicator())
         }
@@ -1263,7 +1278,32 @@ private fun FloatingRail(
                     StudioShapes.card,
                     elevation = 18.dp,
                     rimRadius = 32.dp,
-                ),
+                )
+                // Drag-follow like caliq5 rail: track finger in container-local Y and select on release.
+                .pointerInput(DESTINATIONS.size, bounds.size) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        dragY = down.position.y.coerceIn(0f, size.height.toFloat())
+                        // Do not consume down so child clickables still work for taps.
+                        do {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            val posY = change.position.y.coerceIn(0f, size.height.toFloat())
+                            dragY = posY
+                            if (change.pressed) change.consume()
+                        } while (event.changes.any { it.pressed })
+                        val releasedY = dragY ?: down.position.y.coerceIn(0f, size.height.toFloat())
+                        // Map release point (container-local) to destination via measured bounds.
+                        val releaseRootY = containerRect.top + releasedY
+                        val idx = bounds.entries
+                            .minByOrNull { (_, r) -> kotlin.math.abs(r.center.y - releaseRootY) }
+                            ?.key
+                            ?: ((releasedY / (size.height.toFloat() / DESTINATIONS.size.coerceAtLeast(1))).toInt())
+                                .coerceIn(0, DESTINATIONS.lastIndex)
+                        dragY = null
+                        onSelect(DESTINATIONS[idx.coerceIn(0, DESTINATIONS.lastIndex)].section)
+                    }
+                },
         ) {
             Box {
                 // One spring-driven droplet filling the whole rail cell, with a liquid stretch.
