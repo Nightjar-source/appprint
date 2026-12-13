@@ -895,18 +895,15 @@ private fun FloatingNavPill(
                 val cellW = navCellWidthPx(count, wPx)
                 val gap = with(density) { 3.dp.toPx() }
                 // ══ M3 Expressive active indicator ══════════════════════════════════════
-                // The indicator is a capsule **behind the icon only** (≤ 56 dp wide), not a
-                // full-height block that replaces the whole tab cell. The old
-                // `cellW × (h − 6dp)` droplet painted the icon *and* the caption area, so the
-                // cell read as «فارغة ملونة» with the glyphs floating in a slab; the caption
-                // is now always on the glass, the icon sits on the fill. 26 dp = the 17 dp
-                // glyph + 4.5 dp of tonal padding on each side (the 32 dp M3 measure assumes
-                // a 24 dp icon), so it never reaches the caption's first line.
-                val indH = with(density) { 26.dp.toPx() }
-                    .coerceAtMost((hPx - gap * 2f).coerceAtLeast(with(density) { 22.dp.toPx() }))
-                val indW = (cellW - gap * 2f)
-                    .coerceAtMost(with(density) { 56.dp.toPx() })
+                // caliq5 proportions: the droplet IS the whole cell — (cell − gap) wide and
+                // (bar − gap) tall — the same pill as the reference project, not a small
+                // badge behind the icon. The gap keeps neighbouring cells visually separate.
+                val indH = (hPx - gap * 2f)
                     .coerceAtLeast(with(density) { 40.dp.toPx() })
+                    .coerceAtMost(hPx)
+                val indW = (cellW - gap * 2f)
+                    .coerceAtMost(with(density) { 62.dp.toPx() })
+                    .coerceAtLeast(with(density) { 44.dp.toPx() })
                     .coerceAtMost(cellW)
                 var dragXPx by remember { mutableStateOf<Float?>(null) }
                 val safeCellW = cellW.coerceAtLeast(1f)
@@ -924,16 +921,10 @@ private fun FloatingNavPill(
                 } else {
                     navCellLeftPx(selectedIndex, count, wPx, rtl) + (cellW - indW) / 2f
                 }
-                // Vertical target follows the **measured** icon row, not a font-metric guess:
-                // «الورقة والترتيب» wraps to two lines while «الدليل» takes one, so the icon
-                // row (and therefore the capsule) sits a few dp higher on some tabs.
-                val iconRect = iconBounds[displayIndex] ?: iconBounds[selectedIndex]
-                val targetY = if (iconRect != null) {
-                    (iconRect.center.y - containerTop - indH / 2f)
-                        .coerceIn(0f, (hPx - indH).coerceAtLeast(0f))
-                } else {
-                    ((hPx - indH) / 2f).coerceAtLeast(0f)
-                }
+                // The droplet is now the full cell height, so it is simply centred in the
+                // pill: y never changes while dragging (only x travels), exactly like the
+                // caliq5 rail/bottom pill.
+                val targetY = ((hPx - indH) / 2f).coerceAtLeast(0f)
                 val droplet = remember { Animatable(targetX) }
                 val dropletY = remember { Animatable(targetY) }
                 LaunchedEffect(targetX) {
@@ -1114,7 +1105,10 @@ private fun NavPillItem(
         label = "pillIconColor",
     )
     val labelColor by animateColorAsState(
-        targetValue = labelInk,
+        // The droplet now covers the whole cell (caliq5 proportions), so a SELECTED caption
+        // sits on the fill and must use the fill-solved ink (≥ 4.5:1 on the droplet);
+        // unselected captions sit on the glass and keep the glass-solved ink.
+        targetValue = if (selected) selectedInk else labelInk,
         animationSpec = Motion.waterColor(),
         label = "pillLabelColor",
     )
@@ -1231,17 +1225,19 @@ private fun FloatingRail(
     }
     val cell = bounds[selectedIndex]
     // ══ Same M3 Expressive indicator as the phone pill ═════════════════════════════════
-    // A 56 × 32 dp capsule centred on the icon row (the rail cell is 64 dp tall with 6 dp of
-    // padding above the icon box), never a full-cell slab: the caption stays on the glass.
+    // caliq5 proportions: the droplet spans the whole rail cell (see indW/indH below) so it
+    // reads as the reference pill, and the selected caption sits on the fill (ink solved).
     val railCellW = if (cell != null) cell.width.toFloat() else with(density) { 88.dp.toPx() }
-    val indW = with(density) {
-        (railCellW - 8.dp.toPx()).coerceIn(44.dp.toPx(), 56.dp.toPx()).toDp()
-    }
-    val indH = 32.dp
+    val railCellH = if (cell != null) cell.height.toFloat() else with(density) { 64.dp.toPx() }
+    val gapDp = 3.dp
+    // caliq5 rail proportions: the droplet spans the whole cell (width − gap, height − gap,
+    // capped 44–56 × 40–54 dp exactly like the reference pill) — not a small icon badge.
+    val indW = with(density) { (railCellW - gapDp.toPx() * 2f).toDp() }.coerceIn(44.dp, 56.dp)
+    val indH = with(density) { (railCellH - gapDp.toPx() * 2f).toDp() }.coerceIn(40.dp, 54.dp)
     val indHPx = with(density) { indH.toPx() }
     // Root coordinates stay glued to the selected cell even when the rail scrolls; no
     // double scroll subtraction, no RTL mirroring, no index math.
-    val selectedY = if (cell != null) cell.top - containerRect.top + with(density) { 6.dp.toPx() } else 0f
+    val selectedY = if (cell != null) cell.top - containerRect.top + with(density) { gapDp.toPx() } else 0f
     // Vertical drag-follow (caliq5-style): while dragging the droplet tracks the finger in
     // container-local coordinates; on release we select the destination under the finger.
     var dragY by remember { mutableStateOf<Float?>(null) }
@@ -1379,7 +1375,9 @@ private fun RailItem(
         label = "railIconColor",
     )
     val labelColor by animateColorAsState(
-        targetValue = labelInk,
+        // Full-cell droplet (caliq5 proportions): the selected caption sits on the fill and
+        // must use the fill-solved ink; unselected captions stay on the glass.
+        targetValue = if (selected) selectedInk else labelInk,
         animationSpec = Motion.waterColor(),
         label = "railLabelColor",
     )

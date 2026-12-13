@@ -9,6 +9,7 @@ import com.appprint.studio.core.text.fmt
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -23,6 +24,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -356,18 +358,21 @@ private fun SectionHost(
             transitionSpec = {
                 val forward = targetState.ordinal > initialState.ordinal
                 // LTR: forward enters from the right; Arabic mirrors it (physical direction).
-                // Liquid travel inside the SAME stable glass frame (frame never cross-fades).
-                // No fade-to-empty: alpha stays near-opaque so there is no white flash/jerk.
+                //
+                // FIX for «المحتوى يتراكب فوق بعضه والنافذة تقلص/تتمدد بصلابة»:
+                //  * ExitTransition.None — the outgoing panel is removed IMMEDIATELY, so two
+                //    panels are never drawn on top of each other and text can never stack.
+                //  * SizeTransform snap — the container height jumps once instead of
+                //    spring-animating a shrink/expand (no rigid resize, no clipping of the
+                //    old content mid-flight).
+                //  * Only the incoming panel animates (fade + quarter-width slide + gentle
+                //    scale) over the SAME stable glass frame, which is clipped by panelGlass.
                 val sign = if (forward != rtl) 1 else -1
-                (fadeIn(animationSpec = Motion.effects(), initialAlpha = 0.94f) +
-                    slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 3 } +
-                    scaleIn(initialScale = 0.90f, animationSpec = Motion.water())) togetherWith
-                    (fadeOut(animationSpec = Motion.effects(), targetAlpha = 0.94f) +
-                        slideOutHorizontally(animationSpec = Motion.waterOffset()) { -sign * it / 5 } +
-                        scaleOut(targetScale = 0.94f, animationSpec = Motion.water())) using
-                    // clip = true: the outgoing panel cannot paint over the incoming one while
-                    // the height springs to its new value.
-                    SizeTransform(clip = true) { _, _ -> Motion.waterSize() }
+                (fadeIn(animationSpec = Motion.effects()) +
+                    slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 4 } +
+                    scaleIn(initialScale = 0.96f, animationSpec = Motion.water())) togetherWith
+                    ExitTransition.None using
+                    SizeTransform(clip = true) { _, _ -> snap() }
             },
             modifier = Modifier
                 .fillMaxWidth()
