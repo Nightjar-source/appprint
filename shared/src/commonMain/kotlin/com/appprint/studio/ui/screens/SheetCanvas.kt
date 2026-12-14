@@ -359,7 +359,11 @@ fun SheetCanvas(
                                     text = "صفحة ${state.activePage + 1} / ${state.pageCount}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                     fontWeight = FontWeight.Black,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    // Must contrast with the real canvas (can be white even in dark mode).
+                                    color = com.appprint.studio.ui.theme.accessibleInk(
+                                        MaterialTheme.colorScheme.onSurface,
+                                        listOf(com.appprint.studio.ui.theme.StudioBackdrop.canvasColor),
+                                    ),
                                     modifier = Modifier.align(Alignment.TopEnd),
                                 )
                                 RulerBar(

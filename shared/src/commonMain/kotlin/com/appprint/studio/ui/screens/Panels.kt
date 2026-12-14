@@ -203,7 +203,7 @@ private fun PanelScaffold(
     val glassBodies = com.appprint.studio.ui.theme.rememberGlassBodies(
         scheme.surfaceContainerLow,
         scheme,
-        floor = GlassBodyCeiling,
+        floor = 0.62f,
     )
     val glassInks = com.appprint.studio.ui.theme.rememberGlassInks(scheme, glassBodies)
     androidx.compose.runtime.CompositionLocalProvider(

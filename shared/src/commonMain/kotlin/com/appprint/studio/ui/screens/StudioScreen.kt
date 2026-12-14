@@ -359,20 +359,19 @@ private fun SectionHost(
                 val forward = targetState.ordinal > initialState.ordinal
                 // LTR: forward enters from the right; Arabic mirrors it (physical direction).
                 //
-                // FIX for «المحتوى يتراكب فوق بعضه والنافذة تقلص/تتمدد بصلابة»:
-                //  * ExitTransition.None — the outgoing panel is removed IMMEDIATELY, so two
-                //    panels are never drawn on top of each other and text can never stack.
-                //  * SizeTransform snap — the container height jumps once instead of
-                //    spring-animating a shrink/expand (no rigid resize, no clipping of the
-                //    old content mid-flight).
-                //  * Only the incoming panel animates (fade + quarter-width slide + gentle
-                //    scale) over the SAME stable glass frame, which is clipped by panelGlass.
+                // No overlap (no text stacking) AND no rigid snap:
+                //  * ExitTransition.None — outgoing panel removed IMMEDIATELY (never two panels drawn).
+                //  * SizeTransform uses a water spring — container height grows/shrinks fluidly.
+                //    clip=true keeps the animating bounds clean; since old content is already gone
+                //    there is nothing to flash.
+                //  * Only the incoming panel animates (fade + slide + soft scale) over the SAME
+                //    stable glass frame (the frame lives on this AnimatedContent, not inside it).
                 val sign = if (forward != rtl) 1 else -1
                 (fadeIn(animationSpec = Motion.effects()) +
                     slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 4 } +
                     scaleIn(initialScale = 0.96f, animationSpec = Motion.water())) togetherWith
                     ExitTransition.None using
-                    SizeTransform(clip = true) { _, _ -> snap() }
+                    SizeTransform(clip = true) { _, _ -> Motion.waterSize() }
             },
             modifier = Modifier
                 .fillMaxWidth()

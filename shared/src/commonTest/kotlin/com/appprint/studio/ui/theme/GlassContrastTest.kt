@@ -55,19 +55,21 @@ class GlassContrastTest {
     }
 
     @Test
-    fun settings_glass_is_frosted_at_95_percent_and_keeps_aa() {
+    fun settings_glass_stays_frosted_and_keeps_aa() {
+        // Blur must remain visible (tint alpha capped) while text keeps WCAG AA.
         listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
-            val alpha = requiredGlassAlpha(container, inks, extremes, floor = GlassBodyCeiling)
+            val alpha = requiredGlassAlpha(container, inks, extremes, floor = 0.62f)
             assertTrue(
-                kotlin.math.abs(alpha - 0.95f) < 0.001f,
-                "settings body must be a 95 % frosted surface (got $alpha)",
+                alpha <= GlassBodyCeiling + 0.001f,
+                "settings body must not exceed frosted ceiling ${GlassBodyCeiling} (got $alpha)",
             )
+            assertTrue(alpha >= 0.62f - 0.001f, "settings body dropped below floor (got $alpha)")
             extremes.forEach { backdrop ->
                 val body = glassComposite(container, backdrop, alpha)
                 inks.forEach { ink ->
                     assertTrue(
                         contrastRatio(ink, body) >= 4.5f,
-                        "ink on the 95 % settings body over $backdrop is under AA",
+                        "ink on frosted settings body over $backdrop is under AA (alpha=$alpha)",
                     )
                 }
             }

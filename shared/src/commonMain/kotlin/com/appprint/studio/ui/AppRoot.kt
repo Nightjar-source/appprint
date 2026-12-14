@@ -476,7 +476,17 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (isEditing) {
+        // Back button appears/disappears with a fluid water spring (no hard pop).
+        AnimatedVisibility(
+            visible = isEditing,
+            enter = fadeIn(Motion.effects()) +
+                scaleIn(initialScale = 0.6f, animationSpec = Motion.water()) +
+                expandHorizontally(animationSpec = Motion.waterSize(), expandFrom = Alignment.Start),
+            exit = fadeOut(Motion.fast()) +
+                scaleOut(targetScale = 0.6f, animationSpec = Motion.fast()) +
+                shrinkHorizontally(animationSpec = Motion.waterSize(), shrinkTowards = Alignment.Start),
+            label = "topBack",
+        ) {
             CircleActionButton(
                 onClick = onBackToSheet,
                 contentDescription = Str.back_to_sheet,
@@ -710,14 +720,15 @@ private fun SurfaceChip(text: String) {
 }
 
 /**
- * Glass action circle — 40/44dp.
+ * M3 Expressive title-bar action button — 40/44dp, floating/clear.
  *
- * Title-bar/toolbar buttons are TRANSPARENT by default: no tonal fill and — critically —
- * no outer `.shadow(…, clip = false)`. An unclipped shadow around a row of circles paints
- * a merged dark slab ABOVE the app bars, which pixel diffs proved is exactly the «solid
- * color block that appears over «ورقة 1» when a settings window opens». Definition comes
- * from a 1 dp ghost rim instead. Standalone FABs (the add circle) pass `solid = true` to
- * keep their tonal fill + elevation — they float over the canvas, not over the app bars.
+ * Uses the official Material 3 Expressive shape-morph (`IconButtonDefaults.shapes()`):
+ * the container morphs between shapes on press (expressive, not a squish). Ripple/state
+ * layer is kept (no `indication = null`) so touch is always visible.
+ *
+ * Transparent by default (no tonal fill, no outer shadow) to avoid the merged dark slab
+ * over the app bars. Standalone FABs pass `solid = true` for a filled, elevated, floating
+ * surface. `active` shows a subtle 18% tonal hint (never a solid block).
  */
 @Composable
 private fun CircleActionButton(
@@ -733,52 +744,38 @@ private fun CircleActionButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    // Selection (e.g. «ملاءمة» active) and tint now glide between states instead of snapping.
+    val scheme = MaterialTheme.colorScheme
     val animatedContainer by animateColorAsState(container, Motion.waterColor(), label = "circleContainer")
     val animatedTint by animateColorAsState(tint, Motion.waterColor(), label = "circleTint")
-    Box(
-        modifier = Modifier
-            .then(modifier)
-            .size(size)
-            .then(
-                when {
-                    solid && elevated -> Modifier.shadow(10.dp, StudioShapes.full, clip = false)
-                    solid ->
-                        // design: 0 12px 30px -6px rgba(0,0,0,.22) + 0 3px 10px -2px rgba(0,0,0,.11)
-                        Modifier
-                            .shadow(18.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x38000000), spotColor = androidx.compose.ui.graphics.Color(0x38000000))
-                            .shadow(5.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x1C000000), spotColor = androidx.compose.ui.graphics.Color(0x1C000000))
-                    // Transparent toolbar button: strictly clipped, zero outer shadow.
-                    else -> Modifier
-                },
-            )
-            // Press-shape morph renders container + hairline + content inside one animated
-            // `RoundedCornerShape(radius)` (capsule → rounded square, spring back on release).
-            // The old `.clip + background + border(StudioShapes.full) + pressMorph` chain
-            // painted the resting shape first and could not morph it. Resting output unchanged.
-            .pressMorphSurface(
-                interaction = interaction,
-                backgroundColor = when {
-                    solid -> animatedContainer
-                    // Selection hint only — 18 % so it never reads as a solid block.
-                    active -> animatedContainer.copy(alpha = 0.18f)
-                    else -> androidx.compose.ui.graphics.Color.Transparent
-                },
-                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-                    alpha = when {
-                        solid -> 0.35f
-                        active -> 0.70f
-                        else -> 0.45f
-                    },
-                ),
-            )
-            // 1 dp ghost rim gives the transparent button its glass edge without any fill.
-            .then(if (solid) Modifier else Modifier.ghostCapsule())
-            .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .semantics { role = Role.Button; this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
+    val bg = when {
+        solid -> animatedContainer
+        active -> animatedContainer.copy(alpha = 0.18f)
+        else -> androidx.compose.ui.graphics.Color.Transparent
+    }
+    val border = scheme.outlineVariant.copy(
+        alpha = when {
+            solid -> 0.35f
+            active -> 0.70f
+            else -> 0.45f
+        },
+    )
+    val shadowMod = when {
+        solid && elevated -> Modifier.shadow(10.dp, StudioShapes.full, clip = false)
+        solid -> Modifier
+            .shadow(18.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x38000000), spotColor = androidx.compose.ui.graphics.Color(0x38000000))
+            .shadow(5.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x1C000000), spotColor = androidx.compose.ui.graphics.Color(0x1C000000))
+        else -> Modifier
+    }
+    // M3 Expressive: official shape morph + ripple. FilledTonalIconButton gives the
+    // expressive pressed shape; colors keep our transparent/tonal look.
+    androidx.compose.material3.FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier.then(shadowMod).size(size),
+        shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
+        colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = bg,
+            contentColor = animatedTint,
+        ),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides animatedTint) {
             content()
@@ -928,17 +925,16 @@ private fun FloatingNavPill(
                 val droplet = remember { Animatable(targetX) }
                 val dropletY = remember { Animatable(targetY) }
                 LaunchedEffect(targetX) {
-                    // While dragging the indicator follows the finger with a fast spring; on release
-                    // it settles to the selected cell with the liquid M3 spring.
+                    // caliq5 liquid spring: follows finger / settles with same expressive spring.
                     if (dragXPx != null) {
-                        droplet.animateTo(targetX, Motion.fast())
+                        droplet.animateTo(targetX, spring(dampingRatio = 0.65f, stiffness = 300f))
                     } else {
                         droplet.animateTo(targetX, Motion.navIndicator())
                     }
                 }
                 LaunchedEffect(targetY) {
                     if (dragXPx != null) {
-                        dropletY.animateTo(targetY, Motion.fast())
+                        dropletY.animateTo(targetY, spring(dampingRatio = 0.65f, stiffness = 300f))
                     } else {
                         dropletY.animateTo(targetY, Motion.navIndicator())
                     }
@@ -1254,7 +1250,8 @@ private fun FloatingRail(
             droplet.snapTo(targetY)
             placed = true
         } else if (dragY != null) {
-            droplet.animateTo(targetY, Motion.fast())
+            // caliq5 liquid follow
+            droplet.animateTo(targetY, spring(dampingRatio = 0.65f, stiffness = 300f))
         } else {
             droplet.animateTo(targetY, Motion.navIndicator())
         }
