@@ -107,15 +107,18 @@ fun HtmlDialogHeader(title: String, onDismiss: () -> Unit) {
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.weight(1f),
         )
-        IconButton(
+        // M3 Expressive close — liquid shape morph + ripple, always with a tonal body.
+        com.appprint.studio.ui.components.ExpressiveIconButton(
             onClick = onDismiss,
-            modifier = Modifier.size(40.dp),
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Transparent),
+            contentDescription = "إغلاق",
+            size = 40.dp,
+            containerColor = scheme.surfaceContainerHigh,
+            contentColor = scheme.onSurface,
+            borderColor = scheme.outlineVariant.copy(alpha = 0.55f),
         ) {
             Icon(
                 Icons.Filled.Close,
-                contentDescription = "إغلاق",
+                contentDescription = null,
                 modifier = Modifier.size(22.dp),
                 tint = scheme.onSurface,
             )

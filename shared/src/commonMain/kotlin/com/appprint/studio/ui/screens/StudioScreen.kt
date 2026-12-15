@@ -189,11 +189,13 @@ fun StudioScreen(
             // effects springs for fade — centered on the system motion scheme.
             // The settings window now truly emerges from the screen edge, like a sheet of
             // water: full-width travel on a light spring, no expensive scale of a big surface.
-            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+            enter =
+                // No fadeIn: the glass body must be at full opacity from the first frame, so a
+                // settings window can never be seen «without a background». Slide + soft scale
+                // alone read as a sheet of water arriving from the screen edge.
                 slideInHorizontally(animationSpec = Motion.waterOffset(), initialOffsetX = { if (rtl) -(it + 24) else it + 24 }) +
-                scaleIn(initialScale = 0.95f, animationSpec = Motion.water()),
-            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                slideOutHorizontally(animationSpec = Motion.waterOffset(), targetOffsetX = { if (rtl) -(it + 24) else it + 24 }) +
+                    scaleIn(initialScale = 0.95f, animationSpec = Motion.water()),
+            exit = slideOutHorizontally(animationSpec = Motion.waterOffset(), targetOffsetX = { if (rtl) -(it + 24) else it + 24 }) +
                 scaleOut(targetScale = 0.95f, animationSpec = Motion.water()),
             modifier = Modifier
                 // Docked at the bottom edge of large screens like an M3 Expressive
@@ -224,12 +226,11 @@ fun StudioScreen(
         AnimatedVisibility(
             visible = !showRail && state.section != StudioSection.SHEET,
             // Phones: the drawer rises from the bottom edge with the same liquid spring.
-            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                slideInVertically(animationSpec = Motion.waterOffset(), initialOffsetY = { it }) +
+            // No fade — the frosted body stays opaque the whole way (never «background-less»).
+            enter = slideInVertically(animationSpec = Motion.waterOffset(), initialOffsetY = { it }) +
                 scaleIn(initialScale = 0.94f, animationSpec = Motion.water()),
-            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                slideOutVertically(animationSpec = Motion.waterOffset(), targetOffsetY = { it }) +
-                scaleOut(targetScale = 0.94f, animationSpec = Motion.fast()),
+            exit = slideOutVertically(animationSpec = Motion.waterOffset(), targetOffsetY = { it }) +
+                scaleOut(targetScale = 0.94f, animationSpec = Motion.water()),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             SurfaceDrawer(
@@ -493,20 +494,19 @@ private fun SheetPageBar(
                 },
                 trailingIcon = if (state.pageCount > 1) {
                     {
-                        // M3 Expressive close affordance: shape-morphing icon button with clear touch
-                        // feedback (not a static tinted disc).
-                        FilledTonalIconButton(
+                        // M3 Expressive close affordance: liquid circle → rounded square with
+                        // a real ripple (never the hard wedge `IconButtonDefaults.shapes()` made).
+                        com.appprint.studio.ui.components.ExpressiveIconButton(
                             onClick = { onRequestDelete(page) },
-                            modifier = Modifier.size(28.dp),
-                            shapes = IconButtonDefaults.shapes(),
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = scheme.errorContainer,
-                                contentColor = scheme.onErrorContainer,
-                            ),
+                            contentDescription = "حذف الورقة",
+                            size = 28.dp,
+                            pressedRadius = 7.dp,
+                            containerColor = scheme.errorContainer,
+                            contentColor = scheme.onErrorContainer,
                         ) {
                             Icon(
                                 Icons.Filled.Close,
-                                contentDescription = "حذف الورقة",
+                                contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -525,20 +525,17 @@ private fun SheetPageBar(
             )
         }
 
-        // M3 Expressive filled-tonal icon button — add sheet. `IconButtonDefaults.shapes()`
-        // morphs the container on press (capsule → rounded square) and keeps the standard
-        // ripple/state layer, so the touch is always visible — no `indication = null` here.
+        // M3 Expressive add-sheet button — liquid circle → rounded square on press, real ripple.
         item(key = "add-sheet") {
-            FilledTonalIconButton(
+            com.appprint.studio.ui.components.ExpressiveIconButton(
                 onClick = onAddSheet,
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = scheme.secondaryContainer,
-                    contentColor = scheme.onSecondaryContainer,
-                ),
-                modifier = Modifier.size(40.dp),
+                contentDescription = Str.add_sheet,
+                size = 40.dp,
+                containerColor = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
+                borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
             ) {
-                Icon(Icons.Filled.Add, contentDescription = Str.add_sheet, modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
             }
         }
 

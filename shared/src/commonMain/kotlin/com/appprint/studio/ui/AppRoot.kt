@@ -7,6 +7,7 @@ package com.appprint.studio.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -477,13 +478,15 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Back button appears/disappears with a fluid water spring (no hard pop).
+        // Enter and exit use the SAME three specs so the bar reflows as one liquid motion —
+        // a fast fade out against a slow shrink is what read as a «jump at the edge».
         AnimatedVisibility(
             visible = isEditing,
             enter = fadeIn(Motion.effects()) +
                 scaleIn(initialScale = 0.6f, animationSpec = Motion.water()) +
                 expandHorizontally(animationSpec = Motion.waterSize(), expandFrom = Alignment.Start),
-            exit = fadeOut(Motion.fast()) +
-                scaleOut(targetScale = 0.6f, animationSpec = Motion.fast()) +
+            exit = fadeOut(Motion.effects()) +
+                scaleOut(targetScale = 0.6f, animationSpec = Motion.water()) +
                 shrinkHorizontally(animationSpec = Motion.waterSize(), shrinkTowards = Alignment.Start),
             label = "topBack",
         ) {
@@ -503,8 +506,17 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
         AnimatedContent(
             targetState = isEditing,
             transitionSpec = {
-                (fadeIn(animationSpec = Motion.effects()) + scaleIn(initialScale = 0.86f, animationSpec = Motion.default())) togetherWith
-                    (fadeOut(animationSpec = Motion.fast()) + scaleOut(targetScale = 0.86f, animationSpec = Motion.fast()))
+                // Same water spring on both directions AND on the size transform, so the
+                // wordmark ⇄ zoom-cluster swap travels and resizes as one continuous motion.
+                (
+                    fadeIn(animationSpec = Motion.effects()) +
+                        scaleIn(initialScale = 0.86f, animationSpec = Motion.water())
+                    ) togetherWith
+                    (
+                        fadeOut(animationSpec = Motion.effects()) +
+                            scaleOut(targetScale = 0.86f, animationSpec = Motion.water())
+                        ) using
+                    SizeTransform { _, _ -> Motion.waterSize() }
             },
             label = "wordmark-zoom-morph",
         ) { editing ->
@@ -541,15 +553,15 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    CircleActionButton(onClick = onZoomOut, contentDescription = Str.zoom_out, size = 40.dp, container = scheme.surfaceContainerLow, tint = scheme.onSurface) {
+                    CircleActionButton(onClick = onZoomOut, contentDescription = Str.zoom_out, size = 40.dp, container = scheme.surfaceContainerHigh, tint = scheme.onSurface) {
                         Icon(Icons.Filled.ZoomOut, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                     CircleActionButton(
                         onClick = onZoomFit,
                         contentDescription = Str.zoom_fit,
                         size = 40.dp,
-                        container = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.surfaceContainerLow,
-                        tint = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.onSurface,
+                        container = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.surfaceContainerHigh,
+                        tint = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.onPrimary else scheme.onSurface,
                         active = state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT,
                         modifier = Modifier.sharedElement(
                             sharedContentState = fitFlight,
@@ -558,7 +570,7 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
                     ) {
                         Icon(Icons.Filled.FitScreen, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
-                    CircleActionButton(onClick = onZoomIn, contentDescription = Str.zoom_in, size = 40.dp, container = scheme.surfaceContainerLow, tint = scheme.onSurface) {
+                    CircleActionButton(onClick = onZoomIn, contentDescription = Str.zoom_in, size = 40.dp, container = scheme.surfaceContainerHigh, tint = scheme.onSurface) {
                         Icon(Icons.Filled.ZoomIn, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -574,17 +586,17 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
         AnimatedVisibility(
             visible = !isEditing,
             enter = fadeIn(Motion.effects()) +
-                scaleIn(initialScale = 0.7f, animationSpec = Motion.default()) +
+                scaleIn(initialScale = 0.7f, animationSpec = Motion.water()) +
                 expandHorizontally(animationSpec = Motion.waterSize()),
-            exit = fadeOut(Motion.fast()) +
-                scaleOut(targetScale = 0.7f, animationSpec = Motion.fast()) +
+            exit = fadeOut(Motion.effects()) +
+                scaleOut(targetScale = 0.7f, animationSpec = Motion.water()) +
                 shrinkHorizontally(animationSpec = Motion.waterSize()),
         ) {
             CircleActionButton(
                 onClick = onZoomToggle,
                 contentDescription = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) Str.zoom_in else Str.zoom_fit,
                 size = 40.dp,
-                container = scheme.surfaceContainerLow,
+                container = scheme.surfaceContainerHigh,
                 tint = scheme.onSurface,
                 modifier = Modifier.sharedElement(
                     sharedContentState = fitFlight,
@@ -618,7 +630,7 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
             onClick = onCycleTheme,
             contentDescription = themeDescription(state.theme),
             size = 40.dp,
-            container = scheme.surfaceContainerLow,
+            container = scheme.surfaceContainerHigh,
             tint = scheme.onSurface,
         ) {
             // M3 Expressive icon morph: the palette/light/dark glyph springs between states.
@@ -643,37 +655,36 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
         ) {
             Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
         }
-        // export PDF — primary action; icon stays brand-green on the transparent bar.
+        // export PDF — primary action: a solid brand circle so «طباعة» reads as a button again.
         CircleActionButton(
             onClick = onExportPdf,
             contentDescription = Str.export_pdf,
             size = 40.dp,
             container = scheme.primary,
-            tint = scheme.primary,
-            elevated = false,
+            tint = scheme.onPrimary,
+            solid = true,
         ) {
             AnimatedContent(
                 targetState = state.processing,
                 transitionSpec = {
                     (fadeIn(Motion.effects()) + scaleIn(initialScale = 0.6f, animationSpec = Motion.water())) togetherWith
-                        (fadeOut(Motion.fast()) + scaleOut(targetScale = 0.6f, animationSpec = Motion.fast()))
+                        (fadeOut(Motion.effects()) + scaleOut(targetScale = 0.6f, animationSpec = Motion.water()))
                 },
                 label = "pdfBusy",
             ) { busy ->
                 if (busy) {
                     // M3 Expressive morphing loading indicator (official replacement for the
                     // indeterminate spinner) — a shape that morphs while the PDF is built.
-                    // MUST be `primary`, not `onPrimary`: the button is now transparent, so a
-                    // white glyph/spinner on the light bar would be invisible.
+                    // `onPrimary`: the button now carries a solid brand fill.
                     androidx.compose.material3.LoadingIndicator(
-                        color = scheme.primary,
+                        color = scheme.onPrimary,
                         modifier = Modifier.size(16.dp),
                     )
                 } else {
                     Icon(
                         Icons.Filled.PictureAsPdf,
                         contentDescription = null,
-                        tint = scheme.primary,
+                        tint = scheme.onPrimary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -720,15 +731,15 @@ private fun SurfaceChip(text: String) {
 }
 
 /**
- * M3 Expressive title-bar action button — 40/44dp, floating/clear.
+ * M3 Expressive title-bar action button — 40/44dp, floating.
  *
- * Uses the official Material 3 Expressive shape-morph (`IconButtonDefaults.shapes()`):
- * the container morphs between shapes on press (expressive, not a squish). Ripple/state
- * layer is kept (no `indication = null`) so touch is always visible.
+ * Delegates to [com.appprint.studio.ui.components.ExpressiveIconButton]: a **real tonal
+ * body** (buttons on the bar are never transparent ghosts), the official liquid press morph
+ * (circle → rounded square with near-sharp corners) and a clipped ripple so the touch is
+ * always visible.
  *
- * Transparent by default (no tonal fill, no outer shadow) to avoid the merged dark slab
- * over the app bars. Standalone FABs pass `solid = true` for a filled, elevated, floating
- * surface. `active` shows a subtle 18% tonal hint (never a solid block).
+ * `solid` paints the full brand fill plus an outer shadow — used by the standalone FAB and
+ * the primary «طباعة/PDF» action. `active` shows the selection fill (e.g. «ملاءمة» FIT).
  */
 @Composable
 private fun CircleActionButton(
@@ -739,7 +750,7 @@ private fun CircleActionButton(
     tint: androidx.compose.ui.graphics.Color,
     elevated: Boolean = false,
     solid: Boolean = false,
-    /** Toggled selection (e.g. «ملاءمة» FIT): a 18 % tonal hint, never a solid slab. */
+    /** Toggled selection (e.g. «ملاءمة» FIT): the selection fill, never a ghost. */
     active: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -747,40 +758,34 @@ private fun CircleActionButton(
     val scheme = MaterialTheme.colorScheme
     val animatedContainer by animateColorAsState(container, Motion.waterColor(), label = "circleContainer")
     val animatedTint by animateColorAsState(tint, Motion.waterColor(), label = "circleTint")
-    val bg = when {
-        solid -> animatedContainer
-        active -> animatedContainer.copy(alpha = 0.18f)
-        else -> androidx.compose.ui.graphics.Color.Transparent
+    val bg = if (solid || active) {
+        animatedContainer
+    } else {
+        animatedContainer.copy(alpha = 0.96f)
     }
     val border = scheme.outlineVariant.copy(
         alpha = when {
             solid -> 0.35f
             active -> 0.70f
-            else -> 0.45f
+            else -> 0.55f
         },
     )
-    val shadowMod = when {
-        solid && elevated -> Modifier.shadow(10.dp, StudioShapes.full, clip = false)
-        solid -> Modifier
-            .shadow(18.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x38000000), spotColor = androidx.compose.ui.graphics.Color(0x38000000))
-            .shadow(5.dp, StudioShapes.full, clip = false, ambientColor = androidx.compose.ui.graphics.Color(0x1C000000), spotColor = androidx.compose.ui.graphics.Color(0x1C000000))
-        else -> Modifier
+    val elevation = when {
+        solid && elevated -> 12.dp
+        solid -> 10.dp
+        else -> 0.dp
     }
-    // M3 Expressive: official shape morph + ripple. FilledTonalIconButton gives the
-    // expressive pressed shape; colors keep our transparent/tonal look.
-    androidx.compose.material3.FilledTonalIconButton(
+    com.appprint.studio.ui.components.ExpressiveIconButton(
         onClick = onClick,
-        modifier = modifier.then(shadowMod).size(size),
-        shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-        colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = bg,
-            contentColor = animatedTint,
-        ),
-    ) {
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides animatedTint) {
-            content()
-        }
-    }
+        contentDescription = contentDescription,
+        size = size,
+        containerColor = bg,
+        contentColor = animatedTint,
+        borderColor = border,
+        elevation = elevation,
+        modifier = modifier,
+        content = content,
+    )
 }
 
 // ---------------------------------------------------------- destinations
@@ -793,7 +798,8 @@ private data class Destination(
 
 private val DESTINATIONS = listOf(
     Destination(StudioSection.SHEET, Str.section_sheet, Icons.Filled.Layers),
-    Destination(StudioSection.PAPER, Str.section_paper, Icons.Filled.Description),
+    // Nav caption only — the settings window still titles this section «الورقة والترتيب».
+    Destination(StudioSection.PAPER, Str.section_arrange_nav, Icons.Filled.Description),
     Destination(StudioSection.CARDS, Str.section_cards, Icons.Filled.Dashboard),
     Destination(StudioSection.ENHANCE, Str.section_enhance, Icons.Filled.AutoFixHigh),
     Destination(StudioSection.BORDERS, Str.section_borders, Icons.Filled.BorderOuter),
@@ -892,15 +898,14 @@ private fun FloatingNavPill(
                 val cellW = navCellWidthPx(count, wPx)
                 val gap = with(density) { 3.dp.toPx() }
                 // ══ M3 Expressive active indicator ══════════════════════════════════════
-                // caliq5 proportions: the droplet IS the whole cell — (cell − gap) wide and
-                // (bar − gap) tall — the same pill as the reference project, not a small
-                // badge behind the icon. The gap keeps neighbouring cells visually separate.
+                // The indicator IS the whole cell (caliq5: `tabWidth − 4dp`) — it must cover
+                // the icon **and** the caption, so there is no 62 dp badge cap left to push the
+                // label onto bare glass. The gap keeps neighbouring cells visually separate.
                 val indH = (hPx - gap * 2f)
                     .coerceAtLeast(with(density) { 40.dp.toPx() })
                     .coerceAtMost(hPx)
-                val indW = (cellW - gap * 2f)
-                    .coerceAtMost(with(density) { 62.dp.toPx() })
-                    .coerceAtLeast(with(density) { 44.dp.toPx() })
+                val indW = (cellW - with(density) { 4.dp.toPx() })
+                    .coerceAtLeast(with(density) { 28.dp.toPx() })
                     .coerceAtMost(cellW)
                 var dragXPx by remember { mutableStateOf<Float?>(null) }
                 val safeCellW = cellW.coerceAtLeast(1f)
@@ -1121,7 +1126,11 @@ private fun NavPillItem(
             .fillMaxHeight()
             // Selection/tap is handled by the parent bar pointerInput (caliq5-style liquid
             // drag + tap). Keep semantics so TalkBack announces the tab state and can activate it.
-            .semantics {
+            // `mergeDescendants = true` restores what `.selectable(...)` gave us before the
+            // drag rework: the caption Text and the icon's contentDescription merge INTO this
+            // node, so the tab reads «الدليل، محدد» — without it the node only carries
+            // role/selected/onClick and tests (and TalkBack) see NO label at all.
+            .semantics(mergeDescendants = true) {
                 role = Role.Tab
                 this.selected = selected
                 onClick(label = destination.label, action = { onSelect(); true })
@@ -1225,11 +1234,13 @@ private fun FloatingRail(
     // reads as the reference pill, and the selected caption sits on the fill (ink solved).
     val railCellW = if (cell != null) cell.width.toFloat() else with(density) { 88.dp.toPx() }
     val railCellH = if (cell != null) cell.height.toFloat() else with(density) { 64.dp.toPx() }
-    val gapDp = 3.dp
-    // caliq5 rail proportions: the droplet spans the whole cell (width − gap, height − gap,
-    // capped 44–56 × 40–54 dp exactly like the reference pill) — not a small icon badge.
-    val indW = with(density) { (railCellW - gapDp.toPx() * 2f).toDp() }.coerceIn(44.dp, 56.dp)
-    val indH = with(density) { (railCellH - gapDp.toPx() * 2f).toDp() }.coerceIn(40.dp, 54.dp)
+    val gapDp = 2.dp
+    // caliq5 proportions: the droplet spans the WHOLE rail cell (tabWidth − 4dp), so it covers
+    // the icon **and** the caption — not a small icon badge capped at 56dp.
+    val indW = with(density) { (railCellW - 4.dp.toPx()).toDp() }
+        .coerceIn(44.dp, (railW - 4.dp).coerceAtLeast(44.dp))
+    val indH = with(density) { (railCellH - gapDp.toPx() * 2f).toDp() }
+        .coerceIn(44.dp, 60.dp)
     val indHPx = with(density) { indH.toPx() }
     // Root coordinates stay glued to the selected cell even when the rail scrolls; no
     // double scroll subtraction, no RTL mirroring, no index math.
@@ -1268,9 +1279,10 @@ private fun FloatingRail(
                 .fillMaxWidth()
                 .onGloballyPositioned { containerRect = it.boundsInRoot() }
                 .liquidGlass(
-                    StudioShapes.card,
+                    // Oval (capsule) body — the side rail now reads as the same «بيضاوي»
+                    // language as the bottom pill instead of a 28dp rounded rectangle.
+                    StudioShapes.full,
                     elevation = 18.dp,
-                    rimRadius = 32.dp,
                 )
                 // Drag-follow like caliq5 rail: track finger in container-local Y and select on release.
                 .pointerInput(DESTINATIONS.size, bounds.size) {
@@ -1387,7 +1399,8 @@ private fun RailItem(
         modifier = modifier
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onSelect)
-            .semantics { role = Role.Tab }
+            // Same tab semantics as the bottom pill: state is announced, not just the role.
+            .semantics { role = Role.Tab; this.selected = selected }
             .height(64.dp)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

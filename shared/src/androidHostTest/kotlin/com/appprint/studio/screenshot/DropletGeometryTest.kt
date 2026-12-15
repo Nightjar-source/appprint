@@ -82,10 +82,10 @@ class DropletGeometryTest {
     }
 
     @Test
-    fun the_indicator_is_a_capsule_behind_the_icon_not_a_full_cell_block() {
-        // The reported defect: the droplet covered the whole tab cell, so the selected tab was
-        // a solid coloured hole with no icon/caption separation. M3 Expressive puts a capsule
-        // behind the *icon*; the caption stays on the glass.
+    fun the_indicator_covers_the_icon_and_the_caption() {
+        // Customer requirement: the liquid indicator must cover the icon **and** the feature
+        // name (caliq5 proportions — the indicator IS the whole cell). It must never be a small
+        // badge behind the glyph that leaves the caption sitting on bare glass.
         val viewModel = TabatiViewModel()
         rule.setContent { AppRoot(viewModel = viewModel, glassEnabled = false) }
         rule.waitForIdle()
@@ -102,9 +102,18 @@ class DropletGeometryTest {
         val tabH = (tab.bottom - tab.top).value
         val tabW = (tab.right - tab.left).value
 
-        assertTrue("indicator height ${dropletH}dp must stay a capsule (<= 28dp), not a $tabH dp block", dropletH <= 28f)
-        assertTrue("indicator must leave the caption on the glass, got ${dropletH}dp of ${tabH}dp", dropletH <= tabH - 22f)
-        assertTrue("indicator width ${dropletW}dp must not fill the ${tabW}dp cell", dropletW <= 58f)
+        assertTrue(
+            "indicator must cover the caption vertically: ${dropletH}dp of the ${tabH}dp cell",
+            dropletH >= tabH - 8f,
+        )
+        assertTrue(
+            "indicator must cover the caption horizontally: ${dropletW}dp of the ${tabW}dp cell",
+            dropletW >= tabW - 8f,
+        )
+        assertTrue(
+            "indicator must stay an oval/pill, got ${dropletW}x${dropletH}dp",
+            dropletW > 0f && dropletH > 0f,
+        )
     }
 
     @Test

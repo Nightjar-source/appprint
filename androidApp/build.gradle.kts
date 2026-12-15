@@ -11,7 +11,7 @@ plugins {
 
 android {
     namespace = "com.appprint.studio"
-    // Compose 1.13: AndroidX stable through BOM 2026.11.01 (API 37 extension 1).
+    // Compose 1.13: AndroidX stable through BOM 2026.12.00 (API 37 extension 1).
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -22,8 +22,8 @@ android {
         applicationId = "com.appprint.studio"
         minSdk = 26
         targetSdk = 37
-        versionCode = 149
-        versionName = "2.1.122"
+        versionCode = 150
+        versionName = "2.1.123"
         resourceConfigurations += listOf("ar", "en")
     }
 
@@ -73,7 +73,7 @@ android {
 // Compose Lives in :shared — this module wires the launcher, edge-to-edge and the splash.
 dependencies {
     implementation(project(":shared"))
-    // Jetpack Compose November '26 stable BOM (Compose 1.13.0 / Material 3 1.5.0).
+    // Jetpack Compose December '26 stable BOM (Compose 1.13.1 / Material 3 1.5.0).
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.material3)
     implementation(libs.androidx.core.ktx)

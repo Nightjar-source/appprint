@@ -37,6 +37,29 @@ private const val GlassSheenWorstCase = 0.10f
  */
 const val GlassBodyCeiling = 0.88f
 
+/**
+ * Settings-window body opacity — customer requirement (2.1.123): the settings window is
+ * essentially opaque (**99 %**) so its text is always perfectly legible over any paper, photo
+ * or palette. The 95 dp backdrop blur still runs on top, and [panelModeTint] gives each mode
+ * its own specialized surface (dark → deep charcoal, light → porcelain) so the window shows a
+ * clear «glimpse» of the active mode instead of one generic grey slab.
+ */
+const val PanelBodyAlpha = 0.99f
+
+/**
+ * Mode-specialized settings-window tint («لمحة الوضع»): the same tonal container is deepened
+ * toward near-black in **dark** mode and lifted toward white in **light** mode, so each mode
+ * shows the surface its own ink belongs on (light ink on deep glass, dark ink on porcelain).
+ * The shift is relative, so dynamic Material You palettes keep their hue.
+ */
+fun panelModeTint(base: Color): Color = if (base.relativeLuminance() < 0.5f) {
+    // Dark mode: deepen — light ink gets maximum headroom.
+    androidx.compose.ui.graphics.lerp(base, Color(0xFF0E1013), 0.40f)
+} else {
+    // Light mode: lift toward porcelain — dark ink gets maximum headroom.
+    androidx.compose.ui.graphics.lerp(base, Color.White, 0.45f)
+}
+
 /** The tinted glass body over [backdrop], including the sheen's worst-case contribution. */
 fun glassComposite(container: Color, backdrop: Color, alpha: Float): Color {
     val tinted = container.copy(alpha = alpha).compositeOver(backdrop)
@@ -88,11 +111,12 @@ fun rememberGlassAlpha(
     container: Color,
     scheme: ColorScheme,
     floor: Float = 0.55f,
+    ceiling: Float = GlassBodyCeiling,
 ): Float {
     val backdrops = glassBackdrops()
     val inks = listOf(scheme.onSurface, scheme.onSurfaceVariant)
-    return remember(container, inks, backdrops, floor) {
-        requiredGlassAlpha(container, inks, backdrops, floor = floor)
+    return remember(container, inks, backdrops, floor, ceiling) {
+        requiredGlassAlpha(container, inks, backdrops, floor = floor, ceiling = ceiling)
     }
 }
 
@@ -107,11 +131,12 @@ fun rememberGlassBodies(
     container: Color,
     scheme: ColorScheme,
     floor: Float = 0.55f,
+    ceiling: Float = GlassBodyCeiling,
 ): List<Color> {
     val backdrops = glassBackdrops()
     val inks = listOf(scheme.onSurface, scheme.onSurfaceVariant)
-    return remember(container, inks, backdrops, floor) {
-        val alpha = requiredGlassAlpha(container, inks, backdrops, floor = floor)
+    return remember(container, inks, backdrops, floor, ceiling) {
+        val alpha = requiredGlassAlpha(container, inks, backdrops, floor = floor, ceiling = ceiling)
         backdrops.map { glassComposite(container, it, alpha) }
     }
 }

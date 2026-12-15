@@ -12,6 +12,10 @@ object Str {
     // ---------------- التنقل / المقاطع
     const val section_sheet = "الورقة"
     const val section_paper = "الورقة والترتيب"
+    /** Shorter caption for the SAME section inside the nav bar (the settings window keeps
+     *  [section_paper]). «الورقة والترتيب» overflowed the nav cell, so the indicator could
+     *  not cover icon + name as required. */
+    const val section_arrange_nav = "الترتيب"
     const val section_cards = "البطاقات"
     const val section_enhance = "التحسين"
     const val section_borders = "الإطارات"

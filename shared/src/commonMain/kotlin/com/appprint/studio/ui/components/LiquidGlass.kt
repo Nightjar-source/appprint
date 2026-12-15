@@ -22,7 +22,9 @@ import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostCapsule
 import com.appprint.studio.ui.theme.ghostRim
-import com.appprint.studio.ui.theme.GlassBodyCeiling
+import com.appprint.studio.ui.theme.PanelBodyAlpha
+import com.appprint.studio.ui.theme.panelModeTint
+import com.appprint.studio.ui.theme.relativeLuminance
 import com.appprint.studio.ui.theme.rememberGlassAlpha
 
 /**
@@ -72,8 +74,15 @@ fun Modifier.liquidGlass(
     // No `.shadow`: a shadow (clip=false) paints outside the element and reads as a black
     // bar / empty cover at the top edge, especially above transparent bars on wide/tablet/
     // foldable screens. Strictly clipped glass with only a 1 dp ghost rim.
+    val body = container.copy(alpha = alpha)
     return this
         .clip(shape)
+        // ALWAYS paint the tonal body first. `hazeBlur` only renders once the Haze source has
+        // a valid frame (and never outside its bounds), so without this layer the chrome could
+        // come up as *no background at all* and lose it again a few seconds later whenever the
+        // source was invalidated. The blur then draws over this body — identical when Haze
+        // works, a guaranteed frosted surface when it does not.
+        .background(body, shape)
         .then(
             if (haze != null) {
                 // expandLayerBounds=false: never paint blur outside the element. The default
@@ -82,8 +91,8 @@ fun Modifier.liquidGlass(
                 // from below/sides on large/wide/tablet/foldable screens. Strictly clipped.
                 Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style, expandLayerBounds = false)
             } else {
-                // Defensive fallback (preview/tests without a source): still translucent.
-                Modifier.background(container.copy(alpha = alpha), shape)
+                // Defensive fallback (preview/tests without a source): the body above is enough.
+                Modifier
             },
         )
         .background(
@@ -101,11 +110,17 @@ fun Modifier.liquidGlass(
 }
 
 /**
- * Settings-window glass: a **scheme-toned frosted surface** over a real **backdrop blur**,
- * with a **1 dp ghost edge** and no shadow and no opaque flat fill.
+ * Settings-window glass: a **mode-specialized, 99 % opaque frosted surface** over a real
+ * **backdrop blur** (95 dp), with a **1 dp ghost edge** and no shadow.
  *
- * The body is derived the same way as the pill's, with a higher floor so a large panel over a
- * white sheet still guarantees AA for `onSurface`/`onSurfaceVariant` in both themes.
+ * 2.1.123 (customer requirement):
+ *  - body = [PanelBodyAlpha] (0.99) — the text on the settings window is always crisp over
+ *    any paper, photo or palette (the solver still runs at floor == ceiling, so AA is proven
+ *    against the sheen worst case, not assumed);
+ *  - tint = [panelModeTint] — dark mode shows a deep charcoal glass, light mode a porcelain
+ *    one: each mode gets its own specialized surface and a clear «glimpse» of itself;
+ *  - a mode-aware sheen (brighter on light, restrained on dark) so the window still reads as
+ *    glass catching light, never as a flat fill.
  */
 @Composable
 fun Modifier.panelGlass(
@@ -116,32 +131,56 @@ fun Modifier.panelGlass(
 ): Modifier {
     val haze = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
-    // «النص على الخلفية البيضاء»: the settings body is frosted at 95 % (not 62 %), so its ink
-    // is resolved against a stable, decisive surface. `requiredGlassAlpha` still guards AA and
-    // the 36 dp blur keeps the real glass diffusion instead of a flat opaque rectangle.
-    val required = rememberGlassAlpha(tint, scheme, floor = GlassBodyCeiling)
+    // Mode-specialized base, then the 99 % body. `requiredGlassAlpha` at floor == ceiling
+    // still validates AA (it returns PanelBodyAlpha only if the ink clears 4.5:1).
+    val base = panelModeTint(tint)
+    val required = rememberGlassAlpha(
+        base,
+        scheme,
+        floor = PanelBodyAlpha,
+        ceiling = PanelBodyAlpha,
+    )
     val animated by animateFloatAsState(
         targetValue = tintAlpha ?: required,
         animationSpec = Motion.water(),
         label = "panelGlassBody",
     )
     val alpha = tintAlpha ?: animated
-    val glassTint = tint.copy(alpha = alpha)
+    val glassTint = base.copy(alpha = alpha)
     val style = HazeBlurStyle {
         // Heavy blur so the paper/photo never reads through as text noise.
         blurRadius(95.dp)
         backgroundColor(glassTint)
         noiseFactor(0f)
     }
+    // «لمحة» of the mode: glass catches light along the top edge — a brighter white sheen on
+    // the light surface, a restrained one on the dark surface (never enough to lift it out of
+    // its mode; `glassComposite` models this 0.10 worst case for the ink solver).
+    val sheenTop = if (base.relativeLuminance() < 0.5f) {
+        Color.White.copy(alpha = 0.06f)
+    } else {
+        Color.White.copy(alpha = 0.10f)
+    }
     return this
         .clip(shape)
+        // ALWAYS paint the tonal body: the settings window must never come up without a
+        // background (the Haze backdrop only renders once its source has a valid frame).
+        .background(glassTint, shape)
         .then(
             if (haze != null) {
                 Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style, expandLayerBounds = false)
             } else {
                 // Screenshot hosts and previews without an AGSL/Haze source: same body.
-                Modifier.background(glassTint, shape)
+                Modifier
             },
+        )
+        .background(
+            Brush.verticalGradient(
+                0f to sheenTop,
+                0.45f to Color.White.copy(alpha = 0.01f),
+                1f to Color.Black.copy(alpha = 0.02f),
+            ),
+            shape,
         )
         .border(1.dp, scheme.outlineVariant.copy(alpha = 0.50f), shape)
         .then(if (rimRadius > 0.dp) Modifier.ghostRim(rimRadius) else Modifier.ghostCapsule())

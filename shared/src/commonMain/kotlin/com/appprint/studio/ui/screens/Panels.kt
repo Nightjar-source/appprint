@@ -97,12 +97,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -142,7 +147,7 @@ import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.panelGlass
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.strings.Str
-import com.appprint.studio.ui.theme.GlassBodyCeiling
+import com.appprint.studio.ui.theme.PanelBodyAlpha
 import com.appprint.studio.ui.theme.Motion
 import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.contrastingTextColor
@@ -193,17 +198,19 @@ private fun PanelScaffold(
     // Keep a live gap to the bottom chrome as well (16dp floating panel / full nav reserve).
     val bottomBand = if (showRail) 16.dp else Chrome.bottomReserve()
     val maxPanelH = containerH - topBand - bottomBand - 8.dp
-    // Floating glass window: a real backdrop blur with a 10 % tonal tint and a 1 dp ghost
-    // edge. No shadow, no opaque fill, no color block — the paper stays visible through it.
+    // Floating glass window: a real backdrop blur over a 99 % mode-specialized body, with a
+    // 1 dp ghost edge. No shadow, no color block — the surface is decisive and still glass.
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
-    // The panel body is frosted at 95 % exactly like `panelGlass`, then every ink drawn on it
-    // is resolved against those composites: a dark dynamic palette over the white sheet, or a
-    // light scheme over a dark photo, can no longer produce pale-on-pale captions.
+    // Same tint + alpha `panelGlass` actually paints (mode-specialized 99 % body), so every
+    // ink drawn on the settings window is resolved against the REAL surface: a dark dynamic
+    // palette over the white sheet, or a light scheme over a dark photo, can no longer
+    // produce pale-on-pale captions.
     val glassBodies = com.appprint.studio.ui.theme.rememberGlassBodies(
-        scheme.surfaceContainerLow,
+        com.appprint.studio.ui.theme.panelModeTint(scheme.surfaceContainerLow),
         scheme,
-        floor = 0.62f,
+        floor = com.appprint.studio.ui.theme.PanelBodyAlpha,
+        ceiling = com.appprint.studio.ui.theme.PanelBodyAlpha,
     )
     val glassInks = com.appprint.studio.ui.theme.rememberGlassInks(scheme, glassBodies)
     androidx.compose.runtime.CompositionLocalProvider(
@@ -1880,7 +1887,22 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .horizontalScroll(rememberScrollState())
+                // The strip is edge-to-edge, so its chips must DISSOLVE into the panel instead
+                // of being cut by a hard border: an offscreen DstIn gradient fades both ends.
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.07f to Color.Black,
+                            0.93f to Color.Black,
+                            1f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             CardType.PRINTABLE.forEach { type ->

@@ -457,14 +457,15 @@ private fun EmptyPaperMessage(
                 text = "الورقة فارغة — ارفع صور بطاقاتك للبدء",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Black,
-                color = Color(0xFF262626),
+                // White paper ⇒ black ink (never a grey that reads as «washed out»).
+                color = Color.Black,
                 modifier = Modifier.padding(top = 12.dp),
             )
             Text(
                 text = "افتح الاستوديو لاختيار الصور أو التقطها بالكاميرا وسيتم التعرف على أبعادها الحقيقية وترتيبها تلقائياً",
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                color = Color(0xFF737373),
+                color = Color.Black,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 4.dp).widthIn(max = 240.dp),
             )

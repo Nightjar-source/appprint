@@ -77,13 +77,18 @@ fun AppConfirmDialog(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(
+                // M3 Expressive close: liquid circle → rounded square (near-sharp corners)
+                // with a real ripple — never the hard wedge `IconButtonDefaults.shapes()`
+                // produced on touch.
+                com.appprint.studio.ui.components.ExpressiveIconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.size(40.dp),
-                    shapes = IconButtonDefaults.shapes(),
-                    colors = IconButtonDefaults.iconButtonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    contentDescription = Str.close,
+                    size = 40.dp,
+                    containerColor = scheme.surfaceContainerHigh,
+                    contentColor = scheme.onSurface,
+                    borderColor = scheme.outlineVariant.copy(alpha = 0.55f),
                 ) {
-                    Icon(Icons.Filled.Close, contentDescription = Str.close, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
             }
         },

@@ -55,21 +55,77 @@ class GlassContrastTest {
     }
 
     @Test
-    fun settings_glass_stays_frosted_and_keeps_aa() {
-        // Blur must remain visible (tint alpha capped) while text keeps WCAG AA.
+    fun settings_glass_is_99_percent_and_keeps_aa() {
+        // 2.1.123 (customer): the settings window body is 99 % opaque (`PanelBodyAlpha`) so
+        // its text is always crisp over any paper/photo — proven through the same solver
+        // (floor == ceiling) against the sheen worst case, in BOTH modes.
         listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
-            val alpha = requiredGlassAlpha(container, inks, extremes, floor = 0.62f)
-            assertTrue(
-                alpha <= GlassBodyCeiling + 0.001f,
-                "settings body must not exceed frosted ceiling ${GlassBodyCeiling} (got $alpha)",
+            val alpha = requiredGlassAlpha(
+                container,
+                inks,
+                extremes,
+                floor = PanelBodyAlpha,
+                ceiling = PanelBodyAlpha,
             )
-            assertTrue(alpha >= 0.62f - 0.001f, "settings body dropped below floor (got $alpha)")
+            assertTrue(
+                kotlin.math.abs(alpha - PanelBodyAlpha) < 0.001f,
+                "settings body must be PanelBodyAlpha=$PanelBodyAlpha (got $alpha)",
+            )
             extremes.forEach { backdrop ->
                 val body = glassComposite(container, backdrop, alpha)
                 inks.forEach { ink ->
                     assertTrue(
                         contrastRatio(ink, body) >= 4.5f,
-                        "ink on frosted settings body over $backdrop is under AA (alpha=$alpha)",
+                        "ink on the 99 % settings body over $backdrop is under AA (alpha=$alpha)",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun chrome_glass_stays_frosted_and_keeps_aa() {
+        // The floating chrome (pill / rail / top bar) keeps its translucent ceiling so the
+        // 95 dp blur remains visible behind it — only the settings window went to 99 %.
+        listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
+            val alpha = requiredGlassAlpha(container, inks, extremes, floor = 0.62f)
+            assertTrue(
+                alpha <= GlassBodyCeiling + 0.001f,
+                "chrome body must not exceed frosted ceiling ${GlassBodyCeiling} (got $alpha)",
+            )
+            assertTrue(alpha >= 0.62f - 0.001f, "chrome body dropped below floor (got $alpha)")
+            extremes.forEach { backdrop ->
+                val body = glassComposite(container, backdrop, alpha)
+                inks.forEach { ink ->
+                    assertTrue(
+                        contrastRatio(ink, body) >= 4.5f,
+                        "ink on frosted chrome over $backdrop is under AA (alpha=$alpha)",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun panel_mode_tint_specializes_each_mode_and_stays_aa() {
+        // «لمحة الوضع»: dark mode deepens its glass, light mode lifts it toward porcelain —
+        // each mode shows the surface its own ink belongs on, and both stay AA at 99 %.
+        assertTrue(
+            panelModeTint(darkContainer).relativeLuminance() < darkContainer.relativeLuminance(),
+            "dark mode must deepen the settings tint",
+        )
+        assertTrue(
+            panelModeTint(lightContainer).relativeLuminance() > lightContainer.relativeLuminance(),
+            "light mode must lift the settings tint",
+        )
+        listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
+            val tinted = panelModeTint(container)
+            extremes.forEach { backdrop ->
+                val body = glassComposite(tinted, backdrop, PanelBodyAlpha)
+                inks.forEach { ink ->
+                    assertTrue(
+                        contrastRatio(ink, body) >= 4.5f,
+                        "mode-tinted settings ink over $backdrop is under AA",
                     )
                 }
             }

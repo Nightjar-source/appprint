@@ -256,16 +256,15 @@ fun QuickActionsSheet(
                     color = scheme.onSurfaceVariant,
                 )
             }
-            androidx.compose.material3.FilledTonalIconButton(
+            com.appprint.studio.ui.components.ExpressiveIconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(40.dp),
-                shapes = androidx.compose.material3.IconButtonDefaults.shapes(),
-                colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = scheme.surfaceContainerHighest,
-                    contentColor = scheme.onSurface,
-                ),
+                contentDescription = "إغلاق",
+                size = 40.dp,
+                containerColor = scheme.surfaceContainerHighest,
+                contentColor = scheme.onSurface,
+                borderColor = scheme.outlineVariant.copy(alpha = 0.55f),
             ) {
-                Icon(Icons.Filled.Close, contentDescription = "إغلاق", modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(20.dp))
             }
         }
 

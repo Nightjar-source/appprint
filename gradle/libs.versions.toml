@@ -15,15 +15,29 @@
 #  · AGP 9.5.3                     — HELD: needs a newer Gradle wrapper than 9.4.1 and the
 #    AGP 9.5 API line; not part of this Compose bump.
 
+# Re-audit 2026-12-15 (December 2026 stable wave, klibs.io + Maven Central + Google Maven):
+#  · androidx BOM 2026.12.00        — ADOPTED (AndroidX Compose 1.13.1 stable).
+#  · ui-test-junit4 1.13.1          — ADOPTED (AndroidX Compose test patch, pairs with the BOM).
+#  · play-services-ads 25.6.0       — ADOPTED (Google Mobile Ads stable).
+#  · Kotlin 2.4.21 re-confirmed     — the LAST 2.4.x on Maven Central (no 2.4.22 exists) and
+#    2.5.0 still has no Compose Multiplatform build → the documented hold stands.
+#  · CMP 1.13.0 re-confirmed        — the LAST 1.13.x (no 1.13.1 plugin); JetBrains material3
+#    1.13.0 and its material3-wasm-js variant verified present on Maven Central, so the
+#    wasmJs target keeps resolving Material 3 from the one commonMain declaration.
+#  · Everything else (haze 2.2.0, coroutines 1.11.0, serialization 1.13.0, lifecycle 2.11.0,
+#    navigation3 1.2.2/1.2.0, adaptive 1.3.0, core-ktx 1.19.1, activity 1.13.0, exifinterface
+#    1.4.2, datastore 1.3.0, splashscreen 1.2.0, robolectric 4.18.1, junit 4.13.2,
+#    material3-android 1.5.0) re-verified at their latestStableVersion.
+
 [versions]
 agp = "9.2.1"          # newest AGP line compatible with the untouched Gradle 9.4.1 wrapper (AGP 9.2.x ↔ Gradle 9.4.1)
-kotlin = "2.4.21"      # latest stable on Maven Central (2.5.0-Beta2 ignored)
-composeMultiplatform = "1.13.0"  # JetBrains Compose Multiplatform stable 1.13.0 (verified klibs.io 2026-12-04)
-composeBom = "2026.11.01"     # AndroidX Compose stable BOM → 1.13.0
-material3Android = "1.5.0"    # Material 3 1.5.0 stable
+kotlin = "2.4.21"      # last 2.4.x on Maven Central (2.5.0 held: no CMP build for it)
+composeMultiplatform = "1.13.0"  # last 1.13.x on Maven Central (JetBrains, verified klibs.io 2026-12-15)
+composeBom = "2026.12.00"     # AndroidX December '26 stable BOM → Compose 1.13.1 / Material 3 1.5.0
+material3Android = "1.5.0"    # Material 3 1.5.0 stable (1.6.0-alpha02 ignored)
 
-# BOM 2026.11.01 is published on Google Maven and maps to AndroidX Compose 1.13.0 /
-# Material 3 1.5.0. JetBrains Compose Multiplatform 1.13.0 is now STABLE (2026-12-01).
+# BOM 2026.12.00 is published on Google Maven and maps to AndroidX Compose 1.13.1 /
+# Material 3 1.5.0. JetBrains Compose Multiplatform 1.13.0 is the last 1.13.x (2026-12-15).
 navigation3 = "1.2.2"   # androidx.navigation3 (multiplatform artifacts, klibs latestStableVersion=1.2.2)
 adaptive = "1.3.0"   # org.jetbrains.compose.material3.adaptive — Compose Adaptive API (multiplatform, latestStableVersion=1.3.0)
 navigation3Multiplatform = "1.2.0"  # org.jetbrains.androidx.navigation3:navigation3-ui — KMP UI variant (klibs stable=1.2.0)
@@ -37,11 +51,11 @@ datastore = "1.3.0"
 exifinterface = "1.4.2"   # androidx.exifinterface — EXIF orientation (stable on Google Maven, verified Nov 2026)  # Google Maven release
 material3Expressive = "1.13.0"  # org.jetbrains.compose.material3:material3 stable 1.13.0 (expressive APIs)
 haze = "2.2.0"  # dev.chrisbanes.haze — real backdrop blur/glass (Android/Desktop/iOS/Wasm)
-playServicesAds = "25.5.0"  # com.google.android.gms:play-services-ads — latest stable on Google Maven (re-audited 2026-11-24)
+playServicesAds = "25.6.0"  # com.google.android.gms:play-services-ads — latest stable on Google Maven (re-audited 2026-12-15)
 junit4 = "4.13.2"
 robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
-uiTestJunit4 = "1.13.0"
+uiTestJunit4 = "1.13.1"   # androidx.compose.ui test stack — pairs with BOM 2026.12.00 (Compose 1.13.1)
 
 [libraries]
 # Android app only
