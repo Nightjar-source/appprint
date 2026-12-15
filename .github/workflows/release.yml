@@ -145,8 +145,15 @@ jobs:
             - [Windows EXE (مثبّت)](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/AppPrint-${{ env.VERSION }}.exe)
             - [Windows MSI](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/AppPrint-${{ env.VERSION }}.msi)
             - [Windows محمول ZIP (يعمل بدون تثبيت)](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/AppPrint-portable.zip)
+            - [Linux DEB (x86_64)](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/AppPrint-${{ env.VERSION }}.deb)
+            - [Linux RPM (x86_64)](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/AppPrint-${{ env.VERSION }}.rpm)
+            - [macOS DMG](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/AppPrint-${{ env.VERSION }}.dmg)
             - [PWA / إصدار الويب](https://nightjar-source.github.io/appprint/)
             - [أرشيف PWA](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/appprint-pwa.zip)
+
+            ## ما الجديد في 2.1.124
+            - **حزم لينكس (DEB/RPM) وmacOS (DMG) بنفس الإصدار 2.1.124:** الـdesktopApp يبني الآن `TargetFormat.Deb` و`Rpm` و`Dmg` من نفس المشروع المشترك (shared jvmMain، نفس الإصدارات الحديثة: CMP 1.13.0 / Kotlin 2.4.21 / coroutines 1.11.0) — وظيفتان جديدتان في CI على `ubuntu-latest` و`macos-latest` تنتجان `AppPrint-2.1.124.deb` و`AppPrint-2.1.124.rpm` و`AppPrint-2.1.124.dmg` وتُرفقان بالإصدار مع Windows EXE/MSI/portable وAndroid APK وPWA. أيقونة PNG موحّدة لأيقونة لينكس و`bundleID = com.appprint.studio` لـmacOS.
+            - **نفس الإصدار على كل المنصات:** Android (`versionCode 151` / `versionName 2.1.124`) + Windows + Linux + macOS (`packageVersion 2.1.124`) + PWA (`CACHE = tabati-v2.1.124`).
 
             ## ما الجديد في 2.1.123
             - **أزرار X لا تتحول إلى مثلث بعد اللمس:** زر الإغلاق/الرجوع في نوافذ التأكيد (إضافة/حذف البطاقات والمستندات والصور) وبطاقات الصفحات يستخدم زراً تعبيرياً جديداً `ExpressiveIconButton` — كبسولة دائرية تتحوّل بزنبرك مائي إلى مربّع بحواف شبه حادة + ripple واضح، بدل `IconButtonDefaults.shapes()` التي كانت ترسم حافة حادّة مثلثة. نفس الزر يُستخدم في كل شريط العنوان.
