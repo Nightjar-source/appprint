@@ -2,6 +2,7 @@ package com.appprint.studio.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -9,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,10 +23,15 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.appprint.studio.ui.theme.Motion
 import kotlinx.coroutines.Job
@@ -190,7 +197,9 @@ fun Modifier.fogEdges(
     }
 }
 
-/** Soft fog at the top/bottom of scroll areas — content fades instead of being cut. */
+/**
+ * Soft fog at the top/bottom of scroll areas — content fades instead of being cut.
+ */
 fun Modifier.fogEdges(
     color: Color,
     height: Dp = 18.dp,
@@ -213,4 +222,97 @@ fun Modifier.fogEdges(
     val line = 1.dp.toPx()
     drawRect(color = edge, topLeft = Offset.Zero, size = Size(size.width, line))
     drawRect(color = edge, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+}
+
+/**
+ * Physical veil strengths (left, right) for a **horizontally** scrolling strip.
+ *
+ * The veil must sit on the edge where content is actually cut, and only there:
+ *  - a strip that does not overflow gets NO veil at all (the old fixed gradient always veiled
+ *    the first chip of the guide even at rest — «الجزء الغيمي على طرف فقط وليس على حافة
+ *    التمرير»);
+ *  - at the start of the scroll the start edge (right in RTL, left in LTR) is a hard content
+ *    edge and stays clean, while the opposite edge fades;
+ *  - at the end of the scroll the roles swap.
+ */
+fun horizontalEdgeFadeTargets(value: Int, maxValue: Int, rtl: Boolean): Pair<Float, Float> {
+    if (maxValue <= 0) return 0f to 0f
+    return horizontalEdgeFadeTargets(
+        awayFromStart = value > 0,
+        beforeEnd = value < maxValue,
+        rtl = rtl,
+    )
+}
+
+/**
+ * The same decision from the two facts the veil actually reacts to — used by the modifier, which
+ * reads those two flags through `derivedStateOf` so it does not recompose on every scrolled pixel.
+ */
+fun horizontalEdgeFadeTargets(
+    awayFromStart: Boolean,
+    beforeEnd: Boolean,
+    rtl: Boolean,
+): Pair<Float, Float> = if (rtl) {
+    // RTL: content starts at the physical RIGHT, so the LEFT edge is the one being cut.
+    (if (beforeEnd) 1f else 0f) to (if (awayFromStart) 1f else 0f)
+} else {
+    (if (awayFromStart) 1f else 0f) to (if (beforeEnd) 1f else 0f)
+}
+
+/**
+ * Scroll-aware edge veil for a horizontal strip: a `DstIn` fade that exists **only** on the
+ * edge where more content is hidden, and melts away with the water spring when that edge is
+ * reached. RTL-aware (the strip is mirrored, the physical cut edge is not).
+ */
+@Composable
+fun Modifier.horizontalEdgeFade(
+    state: ScrollState,
+    fadeFraction: Float = 0.09f,
+    enabled: Boolean = true,
+): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Two *threshold* reads instead of the raw offset: the veil only cares whether the strip is
+    // away from its start and whether more content is hidden past its end, so the composable
+    // must not recompose on every scrolled pixel.
+    val awayFromStart by remember(state) { derivedStateOf { state.value > 0 } }
+    val beforeEnd by remember(state) {
+        derivedStateOf { state.maxValue > 0 && state.value < state.maxValue }
+    }
+    val hasOverflow by remember(state) { derivedStateOf { state.maxValue > 0 } }
+    val targets: Pair<Float, Float> = if (enabled && hasOverflow) {
+        horizontalEdgeFadeTargets(awayFromStart = awayFromStart, beforeEnd = beforeEnd, rtl = rtl)
+    } else {
+        0f to 0f
+    }
+    // `animateFloatAsState` retargets instead of restarting, so a fast fling keeps the veil
+    // glued to the edge instead of replaying the spring from zero on every frame.
+    val leftStrength by animateFloatAsState(
+        targetValue = targets.first,
+        animationSpec = Motion.water(),
+        label = "edgeFadeLeft",
+    )
+    val rightStrength by animateFloatAsState(
+        targetValue = targets.second,
+        animationSpec = Motion.water(),
+        label = "edgeFadeRight",
+    )
+    return this
+        // `DstIn` needs an offscreen layer, otherwise it would erase what is already on screen.
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            if (leftStrength <= 0.01f && rightStrength <= 0.01f) return@drawWithContent
+            val w = (size.width * fadeFraction).coerceAtMost(size.width / 2f)
+            if (w <= 0f) return@drawWithContent
+            val f = w / size.width
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    0f to Color.Black.copy(alpha = 1f - leftStrength),
+                    f to Color.Black,
+                    (1f - f) to Color.Black,
+                    1f to Color.Black.copy(alpha = 1f - rightStrength),
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
 }

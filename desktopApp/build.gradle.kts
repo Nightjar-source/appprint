@@ -19,7 +19,7 @@ compose.desktop {
     application {
         mainClass = "com.appprint.studio.DesktopAppKt"
         nativeDistributions {
-            // Every desktop platform, same version (2.1.124): Windows EXE+MSI, Linux deb+rpm,
+            // Every desktop platform, same version (2.1.125): Windows EXE+MSI, Linux deb+rpm,
             // macOS dmg. Each format is built on its own CI runner (the JDK jpackage tool only
             // builds the host OS's native format); on Windows only Exe/Msi tasks are run.
             targetFormats(
@@ -30,7 +30,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg,
             )
             packageName = "AppPrint"
-            packageVersion = "2.1.124"
+            packageVersion = "2.1.125"
             // jpackage/MSI metadata must stay ASCII: non-ASCII values break
             // jpackage's args-file decoding on GitHub-hosted Windows runners.
             description = "AppPrint Studio"

@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -23,6 +24,7 @@ import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostCapsule
 import com.appprint.studio.ui.theme.ghostRim
 import com.appprint.studio.ui.theme.PanelBodyAlpha
+import com.appprint.studio.ui.theme.StudioBackdrop
 import com.appprint.studio.ui.theme.panelModeTint
 import com.appprint.studio.ui.theme.relativeLuminance
 import com.appprint.studio.ui.theme.rememberGlassAlpha
@@ -68,7 +70,11 @@ fun Modifier.liquidGlass(
         // Strong diffusion: the chrome reads as frosted water, never as a translucent sheet
         // with text floating over the paper.
         blurRadius(95.dp)
-        backgroundColor(container.copy(alpha = alpha))
+        // The tint is NOT handed to Haze: it is painted by us *above* the blur (see below).
+        // On Skia targets (desktop + PWA) Haze draws the captured backdrop as its own opaque
+        // layer, so a tint fed into the style was simply painted over and the glass body
+        // vanished — leaving light ink on the white sheet. One paint order for every platform.
+        backgroundColor(Color.Transparent)
         noiseFactor(0f)
     }
     // No `.shadow`: a shadow (clip=false) paints outside the element and reads as a black
@@ -77,12 +83,6 @@ fun Modifier.liquidGlass(
     val body = container.copy(alpha = alpha)
     return this
         .clip(shape)
-        // ALWAYS paint the tonal body first. `hazeBlur` only renders once the Haze source has
-        // a valid frame (and never outside its bounds), so without this layer the chrome could
-        // come up as *no background at all* and lose it again a few seconds later whenever the
-        // source was invalidated. The blur then draws over this body — identical when Haze
-        // works, a guaranteed frosted surface when it does not.
-        .background(body, shape)
         .then(
             if (haze != null) {
                 // expandLayerBounds=false: never paint blur outside the element. The default
@@ -91,10 +91,18 @@ fun Modifier.liquidGlass(
                 // from below/sides on large/wide/tablet/foldable screens. Strictly clipped.
                 Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style, expandLayerBounds = false)
             } else {
-                // Defensive fallback (preview/tests without a source): the body above is enough.
+                // Defensive fallback (preview/tests without a source): the body below is enough.
                 Modifier
             },
         )
+        // ALWAYS paint the tonal body **on top of** the blur. This is the guarantee that a
+        // glass surface can never come up «without a background»:
+        //  * Android's AGSL shader already tints internally — painting after it is identical;
+        //  * Skia (desktop / wasm PWA) draws the captured backdrop as an opaque layer, which
+        //    used to cover a body painted *before* it (the reported «خلفية النافذة تختفي»);
+        //  * with no Haze source at all (previews, screenshots) this is the only body.
+        // The blur still reads through the body's remaining transparency (chrome 0.55–0.88).
+        .background(body, shape)
         .background(
             // Sheen is intentionally faint (<= 10 %): a 16 % white wash was enough to turn a
             // dark-theme bar into a light surface over a white sheet and break the ink.
@@ -131,9 +139,13 @@ fun Modifier.panelGlass(
 ): Modifier {
     val haze = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
-    // Mode-specialized base, then the 99 % body. `requiredGlassAlpha` at floor == ceiling
-    // still validates AA (it returns PanelBodyAlpha only if the ink clears 4.5:1).
-    val base = panelModeTint(tint)
+    // Mode-specialized base, separated from the live paper/canvas, then the 99 % body.
+    // `requiredGlassAlpha` at floor == ceiling still validates AA (it returns PanelBodyAlpha
+    // only if the ink clears 4.5:1).
+    val base = panelModeTint(
+        tint,
+        listOf(StudioBackdrop.paperColor, StudioBackdrop.canvasColor),
+    )
     val required = rememberGlassAlpha(
         base,
         scheme,
@@ -150,7 +162,9 @@ fun Modifier.panelGlass(
     val style = HazeBlurStyle {
         // Heavy blur so the paper/photo never reads through as text noise.
         blurRadius(95.dp)
-        backgroundColor(glassTint)
+        // Transparent on purpose: the 99 % body is painted by us *above* the blur, so no
+        // platform can draw the captured backdrop over it (see `liquidGlass`).
+        backgroundColor(Color.Transparent)
         noiseFactor(0f)
     }
     // «لمحة» of the mode: glass catches light along the top edge — a brighter white sheen on
@@ -162,10 +176,20 @@ fun Modifier.panelGlass(
         Color.White.copy(alpha = 0.10f)
     }
     return this
+        // A soft, strictly bounded elevation. The chrome *bars* stay shadow-less (a shadow
+        // above a transparent bar read as a black stripe), but a settings *window* must read
+        // as a floating surface by its edge too — the missing shadow is why a porcelain body
+        // over a white sheet looked like «no background at all».
+        .then(
+            Modifier.shadow(
+                elevation = 12.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = Color.Black.copy(alpha = 0.55f),
+            ),
+        )
         .clip(shape)
-        // ALWAYS paint the tonal body: the settings window must never come up without a
-        // background (the Haze backdrop only renders once its source has a valid frame).
-        .background(glassTint, shape)
         .then(
             if (haze != null) {
                 Modifier.hazeBlur(input = HazeInput.Backdrop(haze), style = style, expandLayerBounds = false)
@@ -174,6 +198,10 @@ fun Modifier.panelGlass(
                 Modifier
             },
         )
+        // ALWAYS paint the tonal body: the settings window must never come up without a
+        // background (the Haze backdrop only renders once its source has a valid frame).
+        // Painted AFTER the blur so it can never be covered by it on Skia targets.
+        .background(glassTint, shape)
         .background(
             Brush.verticalGradient(
                 0f to sheenTop,

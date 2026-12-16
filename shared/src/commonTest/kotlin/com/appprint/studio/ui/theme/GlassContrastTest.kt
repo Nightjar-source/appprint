@@ -133,6 +133,52 @@ class GlassContrastTest {
     }
 
     @Test
+    fun settings_window_is_always_visible_against_the_live_paper() {
+        // «خلفية نافذة الإعدادات تختفي بعد ظهورها»: the window was a porcelain slab over a white
+        // sheet (light mode) and a charcoal slab over a black canvas (dark mode) — both merged
+        // into the page. The tint is now pushed away from the live backdrop until it reads as a
+        // window, without flipping its mode.
+        val cases = listOf(
+            Triple("light over a white sheet", lightContainer, Color.White),
+            Triple("light over the light canvas", lightContainer, Color(0xFFD8DFDA)),
+            Triple("dark over a white sheet", darkContainer, Color.White),
+            Triple("dark over the dark canvas", darkContainer, Color(0xFF070B09)),
+            Triple("dark over a black photo", darkContainer, Color.Black),
+        )
+        cases.forEach { (label, container, backdrop) ->
+            val tinted = panelModeTint(container, listOf(backdrop))
+            val body = glassComposite(tinted, backdrop, PanelBodyAlpha)
+            val separation = contrastRatio(body, backdrop)
+            val target = panelSeparationTarget(backdrop)
+            assertTrue(
+                separation >= target - 0.01f,
+                "$label: window body is only $separation:1 from the page (target $target)",
+            )
+            // …and the mode is preserved (dark stays dark, light stays light).
+            assertTrue(
+                (tinted.relativeLuminance() < 0.5f) == (container.relativeLuminance() < 0.5f),
+                "$label: separation flipped the window's ink mode",
+            )
+        }
+    }
+
+    @Test
+    fun settings_ink_follows_the_separated_body() {
+        listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
+            listOf(Color.White, Color.Black, Color(0xFF070B09), Color(0xFFD8DFDA)).forEach { backdrop ->
+                val tinted = panelModeTint(container, listOf(backdrop))
+                val body = glassComposite(tinted, backdrop, PanelBodyAlpha)
+                inks.forEach { ink ->
+                    assertTrue(
+                        contrastRatio(ink, body) >= 4.5f,
+                        "separated settings body over $backdrop broke AA for $ink",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun solver_never_needs_more_than_its_ceiling() {
         listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
             val alpha = requiredGlassAlpha(container, inks, extremes, ceiling = 0.92f)

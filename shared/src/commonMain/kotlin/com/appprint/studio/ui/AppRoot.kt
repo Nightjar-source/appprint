@@ -477,101 +477,100 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Back button appears/disappears with a fluid water spring (no hard pop).
-        // Enter and exit use the SAME three specs so the bar reflows as one liquid motion —
-        // a fast fade out against a slow shrink is what read as a «jump at the edge».
-        AnimatedVisibility(
-            visible = isEditing,
-            enter = fadeIn(Motion.effects()) +
-                scaleIn(initialScale = 0.6f, animationSpec = Motion.water()) +
-                expandHorizontally(animationSpec = Motion.waterSize(), expandFrom = Alignment.Start),
-            exit = fadeOut(Motion.effects()) +
-                scaleOut(targetScale = 0.6f, animationSpec = Motion.water()) +
-                shrinkHorizontally(animationSpec = Motion.waterSize(), shrinkTowards = Alignment.Start),
-            label = "topBack",
-        ) {
-            CircleActionButton(
-                onClick = onBackToSheet,
-                contentDescription = Str.back_to_sheet,
-                size = 40.dp,
-                container = scheme.secondaryContainer,
-                tint = scheme.onSecondaryContainer,
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(19.dp))
-            }
-        }
-
-        // M3 Expressive: the wordmark morphs fluidly into the zoom cluster and back,
-        // spring-based shared transition instead of a hard swap.
+        // ONE owner for the back-button ⇄ wordmark/zoom swap.
+        //
+        // Previously the back button animated its own width (`expandHorizontally`) while a
+        // second `AnimatedContent` animated the wordmark's width — two independent springs
+        // arriving at different moments for the *same* anchored (start) edge. That is exactly
+        // the «حرطة» the customer filmed: the back button and the wordmark each slid on their
+        // own schedule, so nothing looked glued to the bar.
+        //
+        // Now the whole leading cluster is a single `AnimatedContent`: one fade, one scale and
+        // one water size transform per direction, so «زر الرجوع ⇄ اسم التطبيق» reads as one
+        // continuous liquid surface, RTL and LTR alike.
         AnimatedContent(
             targetState = isEditing,
             transitionSpec = {
-                // Same water spring on both directions AND on the size transform, so the
-                // wordmark ⇄ zoom-cluster swap travels and resizes as one continuous motion.
-                (
-                    fadeIn(animationSpec = Motion.effects()) +
-                        scaleIn(initialScale = 0.86f, animationSpec = Motion.water())
-                    ) togetherWith
-                    (
-                        fadeOut(animationSpec = Motion.effects()) +
-                            scaleOut(targetScale = 0.86f, animationSpec = Motion.water())
-                        ) using
-                    SizeTransform { _, _ -> Motion.waterSize() }
+                (fadeIn(animationSpec = Motion.effects()) +
+                    scaleIn(initialScale = 0.92f, animationSpec = Motion.water())) togetherWith
+                    (fadeOut(animationSpec = Motion.effects()) +
+                        scaleOut(targetScale = 0.92f, animationSpec = Motion.water())) using
+                    // clip=false: the swap happens inside the bar, so nothing may be cut while
+                    // the ripple/shadow of the buttons crosses the animating bounds.
+                    SizeTransform(clip = false) { _, _ -> Motion.waterSize() }
             },
-            label = "wordmark-zoom-morph",
+            contentAlignment = Alignment.CenterStart,
+            label = "topBarLeading",
         ) { editing ->
             // Scope of this branch, captured so the Fit control can be a *shared element*
             // between the two layouts (trailing ⇄ zoom cluster) instead of vanishing.
             val branchScope: androidx.compose.animation.AnimatedVisibilityScope = this
-            if (!editing) {
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 40.dp)
-                        .liquidGlass(StudioShapes.full, elevation = 18.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    com.appprint.studio.ui.components.TabatiLogoMark(size = 22.dp)
-                    Text(
-                        text = "طبعتي",
-                        fontFamily = com.appprint.studio.ui.theme.rememberReemKufiFamily(),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = androidx.compose.ui.unit.TextUnit(17f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        letterSpacing = androidx.compose.ui.unit.TextUnit(0.4f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                    )
-                    SurfaceChip(text = "${state.settings.presetKey} (${state.cards.size})")
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 40.dp)
-                        .clip(StudioShapes.full)
-                        .padding(horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    CircleActionButton(onClick = onZoomOut, contentDescription = Str.zoom_out, size = 40.dp, container = scheme.surfaceContainerHigh, tint = scheme.onSurface) {
-                        Icon(Icons.Filled.ZoomOut, contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
+            Row(
+                modifier = Modifier.heightIn(min = 40.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (editing) {
                     CircleActionButton(
-                        onClick = onZoomFit,
-                        contentDescription = Str.zoom_fit,
+                        onClick = onBackToSheet,
+                        contentDescription = Str.back_to_sheet,
                         size = 40.dp,
-                        container = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.surfaceContainerHigh,
-                        tint = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.onPrimary else scheme.onSurface,
-                        active = state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT,
-                        modifier = Modifier.sharedElement(
-                            sharedContentState = fitFlight,
-                            animatedVisibilityScope = branchScope,
-                        ),
+                        container = scheme.secondaryContainer,
+                        tint = scheme.onSecondaryContainer,
                     ) {
-                        Icon(Icons.Filled.FitScreen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(19.dp))
                     }
-                    CircleActionButton(onClick = onZoomIn, contentDescription = Str.zoom_in, size = 40.dp, container = scheme.surfaceContainerHigh, tint = scheme.onSurface) {
-                        Icon(Icons.Filled.ZoomIn, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(StudioShapes.full)
+                            .padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CircleActionButton(onClick = onZoomOut, contentDescription = Str.zoom_out, size = 40.dp, container = scheme.surfaceContainerHigh, tint = scheme.onSurface) {
+                            Icon(Icons.Filled.ZoomOut, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        CircleActionButton(
+                            onClick = onZoomFit,
+                            contentDescription = Str.zoom_fit,
+                            size = 40.dp,
+                            container = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.primary else scheme.surfaceContainerHigh,
+                            tint = if (state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT) scheme.onPrimary else scheme.onSurface,
+                            active = state.zoomMode == com.appprint.studio.ui.ZoomMode.FIT,
+                            modifier = Modifier.sharedElement(
+                                sharedContentState = fitFlight,
+                                animatedVisibilityScope = branchScope,
+                            ),
+                        ) {
+                            Icon(Icons.Filled.FitScreen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        CircleActionButton(onClick = onZoomIn, contentDescription = Str.zoom_in, size = 40.dp, container = scheme.surfaceContainerHigh, tint = scheme.onSurface) {
+                            Icon(Icons.Filled.ZoomIn, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            // The pill must stay a 40dp capsule: the min height lives on the
+                            // outer row for layout, but the *glass* body needs it too, or the
+                            // wordmark reads as a thin strip of text.
+                            .heightIn(min = 40.dp)
+                            .liquidGlass(StudioShapes.full, elevation = 18.dp)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        com.appprint.studio.ui.components.TabatiLogoMark(size = 22.dp)
+                        Text(
+                            text = "طبعتي",
+                            fontFamily = com.appprint.studio.ui.theme.rememberReemKufiFamily(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = androidx.compose.ui.unit.TextUnit(17f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            letterSpacing = androidx.compose.ui.unit.TextUnit(0.4f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            color = scheme.onSurface,
+                            maxLines = 1,
+                        )
+                        SurfaceChip(text = "${state.settings.presetKey} (${state.cards.size})")
                     }
                 }
             }

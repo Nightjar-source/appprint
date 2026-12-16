@@ -97,17 +97,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -143,6 +138,7 @@ import com.appprint.studio.ui.components.PanelSectionHeader
 import com.appprint.studio.ui.components.PanelSliderRow
 import com.appprint.studio.ui.components.PanelToggleRow
 import com.appprint.studio.ui.components.fogEdges
+import com.appprint.studio.ui.components.horizontalEdgeFade
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.panelGlass
 import com.appprint.studio.ui.components.pressScale
@@ -206,8 +202,16 @@ private fun PanelScaffold(
     // ink drawn on the settings window is resolved against the REAL surface: a dark dynamic
     // palette over the white sheet, or a light scheme over a dark photo, can no longer
     // produce pale-on-pale captions.
+    // Same tint as `panelGlass` (including the separation from the live paper/canvas), so the
+    // ink is solved against the body that is actually painted — never against an assumed one.
     val glassBodies = com.appprint.studio.ui.theme.rememberGlassBodies(
-        com.appprint.studio.ui.theme.panelModeTint(scheme.surfaceContainerLow),
+        com.appprint.studio.ui.theme.panelModeTint(
+            scheme.surfaceContainerLow,
+            listOf(
+                com.appprint.studio.ui.theme.StudioBackdrop.paperColor,
+                com.appprint.studio.ui.theme.StudioBackdrop.canvasColor,
+            ),
+        ),
         scheme,
         floor = com.appprint.studio.ui.theme.PanelBodyAlpha,
         ceiling = com.appprint.studio.ui.theme.PanelBodyAlpha,
@@ -221,7 +225,10 @@ private fun PanelScaffold(
             // Wrap the content: the frame grows and shrinks with the section, smoothly.
             .heightIn(max = maxPanelH.coerceAtLeast(120.dp))
             .fillMaxWidth()
-            .animateContentSize(animationSpec = Motion.waterSize())
+            // NO `animateContentSize` here: the `AnimatedContent`'s `SizeTransform` above is the
+            // single owner of height changes. Two springs measuring the same window fought each
+            // other (a frame could be clipped to the previous height — read as the window
+            // «losing its background» right after it appeared).
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(top = panelTopInset)
             // One stable frame: when the section dispatcher owns the glass it skips this.
@@ -1884,25 +1891,16 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         // padding (the user requirement); the inner cards re-add their own breathing room.
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 12.dp),
     ) {
+        val stripScroll = rememberScrollState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(stripScroll)
                 // The strip is edge-to-edge, so its chips must DISSOLVE into the panel instead
-                // of being cut by a hard border: an offscreen DstIn gradient fades both ends.
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            0.07f to Color.Black,
-                            0.93f to Color.Black,
-                            1f to Color.Transparent,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
+                // of being cut by a hard border — but ONLY on the edge where content is
+                // actually cut. The old fixed gradient veiled the first chip at rest and left
+                // the real cut edge sharp («الجزء الغيمي على طرف فقط وليس على حافة التمرير»).
+                .horizontalEdgeFade(stripScroll),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             CardType.PRINTABLE.forEach { type ->

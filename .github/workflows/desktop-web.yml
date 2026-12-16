@@ -114,10 +114,12 @@ jobs:
           dir="desktopApp/build/compose/binaries/main"
           out="artifacts-linux"
           mkdir -p "$out"
+          # Version is read from the build file so the asset names can never drift again.
+          ver=$(sed -n 's/.*packageVersion = "\([0-9.]*\)".*/\1/p' desktopApp/build.gradle.kts | head -1)
           deb=$(find "$dir/deb" -name "*.deb" 2>/dev/null | head -1)
           rpm=$(find "$dir/rpm" -name "*.rpm" 2>/dev/null | head -1)
-          if [ -n "$deb" ]; then cp "$deb" "$out/AppPrint-2.1.124.deb"; fi
-          if [ -n "$rpm" ]; then cp "$rpm" "$out/AppPrint-2.1.124.rpm"; fi
+          if [ -n "$deb" ]; then cp "$deb" "$out/AppPrint-$ver.deb"; fi
+          if [ -n "$rpm" ]; then cp "$rpm" "$out/AppPrint-$ver.rpm"; fi
           ls -la "$out"
       - uses: actions/upload-artifact@v4
         with:
@@ -148,7 +150,8 @@ jobs:
           out="artifacts-macos"
           mkdir -p "$out"
           dmg=$(find "$dir/dmg" -name "*.dmg" 2>/dev/null | head -1)
-          if [ -n "$dmg" ]; then cp "$dmg" "$out/AppPrint-2.1.124.dmg"; fi
+          ver=$(sed -n 's/.*packageVersion = "\([0-9.]*\)".*/\1/p' desktopApp/build.gradle.kts | head -1)
+          if [ -n "$dmg" ]; then cp "$dmg" "$out/AppPrint-$ver.dmg"; fi
           ls -la "$out"
       - uses: actions/upload-artifact@v4
         with:
