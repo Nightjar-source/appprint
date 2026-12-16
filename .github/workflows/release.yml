@@ -151,13 +151,6 @@ jobs:
             - [PWA / إصدار الويب](https://nightjar-source.github.io/appprint/)
             - [أرشيف PWA](https://github.com/Nightjar-source/appprint/releases/download/${{ github.ref_name }}/appprint-pwa.zip)
 
-            ## ما الجديد في 2.1.125
-            - **زر الرجوع واسم التطبيق حركة واحدة:** عنقود شريط العنوان الأيمن صار AnimatedContent واحد (fade+scale+SizeTransform مائي clip=false) بدل ثلاث حركات مستقلة، فالتبديل بين زر الرجوع واسم التطبيق يقرأ كسطح واحد.
-            - **خلفية نافذة الإعدادات لا تختفي:** جسم الزجاج يرسم بعد hazeBlur وHaze بخلفية شفافة، فلا تغطيه طبقة الخلفية على web/desktop. ظل نافذة 12dp + حد شعري.
-            - **فصل مضمون بين النافذة والصفحة:** panelModeTint(base,backdrops) يبعد لون الجسم عن الورقة/الكانفس مع حفظ وضع الحبر وAA (GlassContrastTest).
-            - **تدرج الدليل على حافة التمرير فعلا:** horizontalEdgeFade يضع الضباب فقط على الحافة المقطوعة، RTL-aware، ولا ضباب عندما لا يوجد overflow (HorizontalEdgeFadeTest).
-            - **زر X لا يتحول الى مثلث:** ExpressiveIconButton يرسم fill+stroke بـ drawRoundRect واحد من نفس نصف القطر المقصوص 0..size/2 مع progress مقصوص (ExpressiveIconButtonMorphTest).
-
             ## ما الجديد في 2.1.124
             - **حزم لينكس (DEB/RPM) وmacOS (DMG) بنفس الإصدار 2.1.124:** الـdesktopApp يبني الآن `TargetFormat.Deb` و`Rpm` و`Dmg` من نفس المشروع المشترك (shared jvmMain، نفس الإصدارات الحديثة: CMP 1.13.0 / Kotlin 2.4.21 / coroutines 1.11.0) — وظيفتان جديدتان في CI على `ubuntu-latest` و`macos-latest` تنتجان `AppPrint-2.1.124.deb` و`AppPrint-2.1.124.rpm` و`AppPrint-2.1.124.dmg` وتُرفقان بالإصدار مع Windows EXE/MSI/portable وAndroid APK وPWA. أيقونة PNG موحّدة لأيقونة لينكس و`bundleID = com.appprint.studio` لـmacOS.
             - **نفس الإصدار على كل المنصات:** Android (`versionCode 151` / `versionName 2.1.124`) + Windows + Linux + macOS (`packageVersion 2.1.124`) + PWA (`CACHE = tabati-v2.1.124`).
