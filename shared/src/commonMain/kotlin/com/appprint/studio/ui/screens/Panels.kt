@@ -194,11 +194,11 @@ private fun PanelScaffold(
     // Keep a live gap to the bottom chrome as well (16dp floating panel / full nav reserve).
     val bottomBand = if (showRail) 16.dp else Chrome.bottomReserve()
     val maxPanelH = containerH - topBand - bottomBand - 8.dp
-    // Floating glass window: a real backdrop blur over a 99 % mode-specialized body, with a
+    // Floating glass window: a real backdrop blur over a 95 % mode-specialized body, with a
     // 1 dp ghost edge. No shadow, no color block — the surface is decisive and still glass.
     val outer = StudioShapes.extraExtraLarge
     val inner = StudioShapes.innerOf(48.dp, 14.dp)
-    // Same tint + alpha `panelGlass` actually paints (mode-specialized 99 % body), so every
+    // Same tint + alpha the glass frame actually paints (mode-specialized 95 % body), so every
     // ink drawn on the settings window is resolved against the REAL surface: a dark dynamic
     // palette over the white sheet, or a light scheme over a dark photo, can no longer
     // produce pale-on-pale captions.
@@ -240,11 +240,12 @@ private fun PanelScaffold(
                 },
             ),
     ) {
-        // Pinned header — the title stays put while settings scroll underneath.
+        // Pinned header — the title stays put while settings scroll underneath. No `clip` on
+        // the row: a 20 dp row clip shaved the outer corners of trailing 40 dp buttons (the
+        // «زر X يظهر تحت الخلفية بشكل مثلث» wedge).
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(StudioShapes.largeIncreased)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -303,7 +304,9 @@ private fun PanelScaffold(
                 // Scrollbar and fog span the full window width (edge to edge); the content
                 // itself keeps its 14dp inset via the inner column below.
                 .overlayVerticalScrollbar(panelScroll)
-                .fogEdges(state = panelScroll, color = scheme.surfaceContainerLow.copy(alpha = 0.06f))
+                // Bottom-only veil: the top of this viewport is the guide chip strip, and a
+                // rectangular top fog painted above it was the «مربعة» square over the first name.
+                .fogEdges(state = panelScroll, color = scheme.surfaceContainerLow.copy(alpha = 0.06f), top = false)
                 .ghostRim(34.dp),
         ) {
             Column(
@@ -1892,31 +1895,42 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 12.dp),
     ) {
         val stripScroll = rememberScrollState()
-        Row(
+        // The scrolling strip keeps a real distance from the settings-window edges
+        // («يجب أن تكون تمرير مسافة تبعد عن طرفي حدود الإعدادات»): the panel's 14 dp content
+        // inset plus a 6 dp strip gutter = 20 dp on both sides, so chips never run into the
+        // rounded rim / vertical scrollbar and the permanent 1 dp feather sits inside the
+        // panel instead of at its border.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(stripScroll)
-                // The strip is edge-to-edge, so its chips must DISSOLVE into the panel instead
-                // of being cut by a hard border — but ONLY on the edge where content is
-                // actually cut. The old fixed gradient veiled the first chip at rest and left
-                // the real cut edge sharp («الجزء الغيمي على طرف فقط وليس على حافة التمرير»).
-                .horizontalEdgeFade(stripScroll),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 6.dp),
         ) {
-            CardType.PRINTABLE.forEach { type ->
-                val isActive = type == activeType
-                Text(
-                    text = type.shortAr,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isActive) scheme.onPrimary else scheme.onSurface,
-                    modifier = Modifier
-                        .clip(StudioShapes.full)
-                        .background(if (isActive) scheme.primary else scheme.surfaceContainerHigh)
-                        .border(1.dp, if (isActive) scheme.primary else scheme.outlineVariant, StudioShapes.full)
-                        .clickable { selectedType = type }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Permanent 1 dp feather on BOTH viewport edges at every scroll offset.
+                    // It wraps `horizontalScroll` (not the scrolled content) so the mask stays
+                    // pinned to the visible strip edges — the old scroll-aware veil only painted
+                    // one side and travelled with the state («يظهر فقط عند أول اسم»).
+                    .horizontalEdgeFade()
+                    .horizontalScroll(stripScroll),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                CardType.PRINTABLE.forEach { type ->
+                    val isActive = type == activeType
+                    Text(
+                        text = type.shortAr,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isActive) scheme.onPrimary else scheme.onSurface,
+                        modifier = Modifier
+                            .clip(StudioShapes.full)
+                            .background(if (isActive) scheme.primary else scheme.surfaceContainerHigh)
+                            .border(1.dp, if (isActive) scheme.primary else scheme.outlineVariant, StudioShapes.full)
+                            .clickable { selectedType = type }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
+                }
             }
         }
 

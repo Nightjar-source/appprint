@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import com.appprint.studio.ui.theme.StudioShapes
 import androidx.compose.ui.unit.Dp
@@ -98,7 +99,9 @@ fun HtmlDialogHeader(title: String, onDismiss: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(StudioShapes.largeIncreased)
+            // NO `.clip(StudioShapes.largeIncreased)` here: that 20 dp row clip sat on top of
+            // the header content and shaved the trailing 40 dp circle of the close button into
+            // a wedge — the reported «زر X يظهر تحت الخلفية بشكل مثلث» in the add/save dialogs.
             .padding(vertical = 2.dp),
     ) {
         Text(
@@ -107,14 +110,18 @@ fun HtmlDialogHeader(title: String, onDismiss: () -> Unit) {
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.weight(1f),
         )
-        // M3 Expressive close — liquid shape morph + ripple, always with a tonal body.
+        // M3 Expressive close — liquid shape morph + ripple, always with a tonal body that is
+        // a HIGHER container step than the dialog surface (`surfaceContainerHigh`), so the
+        // button reads as sitting ON the dialog, never «under» it. `zIndex` keeps it painted
+        // above any sibling decoration.
         com.appprint.studio.ui.components.ExpressiveIconButton(
             onClick = onDismiss,
             contentDescription = "إغلاق",
             size = 40.dp,
-            containerColor = scheme.surfaceContainerHigh,
+            containerColor = scheme.surfaceContainerHighest,
             contentColor = scheme.onSurface,
-            borderColor = scheme.outlineVariant.copy(alpha = 0.55f),
+            borderColor = scheme.outlineVariant.copy(alpha = 0.85f),
+            modifier = Modifier.zIndex(1f),
         ) {
             Icon(
                 Icons.Filled.Close,

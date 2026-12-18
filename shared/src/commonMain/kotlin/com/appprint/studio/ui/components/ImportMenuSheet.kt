@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -262,7 +263,8 @@ fun QuickActionsSheet(
                 size = 40.dp,
                 containerColor = scheme.surfaceContainerHighest,
                 contentColor = scheme.onSurface,
-                borderColor = scheme.outlineVariant.copy(alpha = 0.55f),
+                borderColor = scheme.outlineVariant.copy(alpha = 0.85f),
+                modifier = Modifier.zIndex(1f),
             ) {
                 Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(20.dp))
             }

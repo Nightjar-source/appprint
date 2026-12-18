@@ -98,7 +98,6 @@ import com.appprint.studio.ui.StudioSection
 import com.appprint.studio.ui.TabatiViewModel
 import com.appprint.studio.ui.components.Chrome
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
-import com.appprint.studio.ui.components.panelGlass
 import com.appprint.studio.ui.components.pressScale
 import com.appprint.studio.ui.platform.PlatformBackHandler
 import com.appprint.studio.ui.strings.Str
@@ -349,48 +348,49 @@ private fun SectionHost(
     onClearAllRequest: () -> Unit,
     onRequestSwap: (Long) -> Unit,
 ) {
-    // One STABLE frosted frame for every settings section. It lives on the AnimatedContent
-    // container, which survives the swap; the panels inside skip their own frame. Previously
-    // two glass surfaces cross-faded on a white sheet, which read as a bright flash/jerk.
+    // One STABLE frosted frame for every settings section. It is now a real 3-layer surface
+    // (`PanelGlassSurface`): blur layer → tonal body layer → content. The body is a sibling
+    // painted AFTER the blur, so no Haze/Skia backend can draw the captured canvas over the
+    // settings window (the reported «تختفي الخلفية الإعدادات» on the Guide page / PWA).
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     CompositionLocalProvider(LocalPanelFrame provides false) {
-        AnimatedContent(
-            targetState = state.section,
-            transitionSpec = {
-                val forward = targetState.ordinal > initialState.ordinal
-                // LTR: forward enters from the right; Arabic mirrors it (physical direction).
-                //
-                // No overlap (no text stacking) AND no rigid snap:
-                //  * ExitTransition.None — outgoing panel removed IMMEDIATELY (never two panels drawn).
-                //  * SizeTransform uses a water spring — container height grows/shrinks fluidly.
-                //    clip=true keeps the animating bounds clean; since old content is already gone
-                //    there is nothing to flash.
-                //  * Only the incoming panel animates (fade + slide + soft scale) over the SAME
-                //    stable glass frame (the frame lives on this AnimatedContent, not inside it).
-                val sign = if (forward != rtl) 1 else -1
-                (fadeIn(animationSpec = Motion.effects()) +
-                    slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 4 } +
-                    scaleIn(initialScale = 0.96f, animationSpec = Motion.water())) togetherWith
-                    ExitTransition.None using
-                    SizeTransform(clip = true) { _, _ -> Motion.waterSize() }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .panelGlass(
-                    shape = com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge,
-                    rimRadius = 48.dp,
-                ),
-            contentAlignment = Alignment.TopStart,
-            label = "settingsSection",
-        ) { section ->
-            SectionPanel(
-                section = section,
-                state = state,
-                viewModel = viewModel,
-                onReplaceImage = onReplaceImage,
-                onClearAllRequest = onClearAllRequest,
-                onRequestSwap = onRequestSwap,
-            )
+        com.appprint.studio.ui.components.PanelGlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = com.appprint.studio.ui.theme.StudioShapes.extraExtraLarge,
+            rimRadius = 48.dp,
+        ) {
+            AnimatedContent(
+                targetState = state.section,
+                transitionSpec = {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    // LTR: forward enters from the right; Arabic mirrors it (physical direction).
+                    //
+                    // No overlap (no text stacking) AND no empty-panel gap:
+                    //  * ExitTransition.None — outgoing panel removed IMMEDIATELY (never two panels drawn).
+                    //  * SizeTransform uses a water spring — container height grows/shrinks fluidly.
+                    //  * Incoming panel enters at 72 % alpha (never from 0): the old fade-from-zero
+                    //    left the glass frame completely empty for a few frames on section switches,
+                    //    which read as «الخلفية تختفي بعد ظهورها».
+                    val sign = if (forward != rtl) 1 else -1
+                    (fadeIn(initialAlpha = 0.72f, animationSpec = Motion.effects()) +
+                        slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 4 } +
+                        scaleIn(initialScale = 0.96f, animationSpec = Motion.water())) togetherWith
+                        ExitTransition.None using
+                        SizeTransform(clip = true) { _, _ -> Motion.waterSize() }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.TopStart,
+                label = "settingsSection",
+            ) { section ->
+                SectionPanel(
+                    section = section,
+                    state = state,
+                    viewModel = viewModel,
+                    onReplaceImage = onReplaceImage,
+                    onClearAllRequest = onClearAllRequest,
+                    onRequestSwap = onRequestSwap,
+                )
+            }
         }
     }
 }

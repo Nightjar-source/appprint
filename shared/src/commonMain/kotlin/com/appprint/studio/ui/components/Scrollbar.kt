@@ -2,7 +2,6 @@ package com.appprint.studio.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -10,7 +9,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,9 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.appprint.studio.ui.theme.Motion
 import kotlinx.coroutines.Job
@@ -50,9 +46,6 @@ fun Modifier.overlayVerticalScrollbar(
     width: Dp = 4.dp,
 ): Modifier {
     val scheme = MaterialTheme.colorScheme
-    // Brand green gradient (primary → primaryContainer). The old primary → secondary blend
-    // read as a grey slab in the light scheme; this one is unmistakably the app accent.
-    val thumbBrush = Brush.verticalGradient(listOf(scheme.primary, scheme.primaryContainer))
     val ghost = remember { Animatable(0f) }
     var active by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -135,20 +128,33 @@ fun Modifier.overlayVerticalScrollbar(
             val content = state.maxValue + viewport
             val minThumb = 36.dp.toPx().coerceAtMost(viewport)
             val thumbH = (viewport * viewport / content).coerceAtLeast(minThumb)
-            val inset = 1.dp.toPx()
+            // Keep the rail INSIDE the rounded panel: at the panel's edge the thumb sat over the
+            // top-right rounded corner as a squared green block («فوقه مربعة» above the first
+            // guide chip). A 6 dp inset clears the corner arc on every size class.
+            val insetX = 6.dp.toPx()
+            val insetY = 8.dp.toPx()
             val barWpx = barW.toPx().coerceAtMost(size.width / 4f)
-            val x = size.width - barWpx - inset
-            val y = (state.value.toFloat() / state.maxValue.toFloat()) * (viewport - thumbH)
+            val x = size.width - barWpx - insetX
+            val travel = (viewport - insetY * 2f - thumbH).coerceAtLeast(1f)
+            val y = insetY + (state.value.toFloat() / state.maxValue.toFloat()) * travel
             // 1dp ghost track keeps the edge reading as a real rail without a gray slab.
             drawRoundRect(
                 color = scheme.primary.copy(alpha = 0.10f * alpha),
-                topLeft = Offset(x + barWpx / 2f - 0.5.dp.toPx(), 3.dp.toPx()),
-                size = Size(1.dp.toPx(), (viewport - 6.dp.toPx()).coerceAtLeast(1f)),
+                topLeft = Offset(x + barWpx / 2f - 0.5.dp.toPx(), insetY),
+                size = Size(1.dp.toPx(), (viewport - insetY * 2f).coerceAtLeast(1f)),
                 cornerRadius = CornerRadius(0.5.dp.toPx()),
             )
-            // Smart capsule: M3 gradient, proportional length, melts away when idle.
+            // Smart capsule: M3 gradient over the thumb's own span with **feathered ends** so
+            // the thumb melts into the glass instead of ending in a hard square edge.
             drawRoundRect(
-                brush = thumbBrush,
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.10f to scheme.primary,
+                    0.90f to scheme.primaryContainer,
+                    1f to Color.Transparent,
+                    startY = y,
+                    endY = y + thumbH,
+                ),
                 topLeft = Offset(x, y),
                 size = Size(barWpx, thumbH),
                 cornerRadius = CornerRadius(barWpx / 2f),
@@ -160,6 +166,10 @@ fun Modifier.overlayVerticalScrollbar(
 /**
  * Scroll-aware ghost fog: the top and bottom veils appear and melt away with the water
  * spring as the user reaches the ends of the list, instead of being permanently painted.
+ *
+ * [top] / [bottom] let a caller keep only the useful end: the settings window disables the
+ * top veil because its scroll viewport starts on the guide chip strip — a rectangular top
+ * fog painted over that strip was the «فوقه مربعة» square reported above the first name.
  */
 @Composable
 fun Modifier.fogEdges(
@@ -167,18 +177,20 @@ fun Modifier.fogEdges(
     color: Color,
     height: Dp = 18.dp,
     edge: Color = Color.Black.copy(alpha = 0.10f),
+    top: Boolean = true,
+    bottom: Boolean = true,
 ): Modifier {
     val topAlpha = remember { Animatable(0f) }
     val bottomAlpha = remember { Animatable(0f) }
     LaunchedEffect(state.value, state.maxValue) {
-        topAlpha.animateTo(if (state.value > 1f) 1f else 0f, Motion.water())
-        bottomAlpha.animateTo(if (state.value < state.maxValue - 1f) 1f else 0f, Motion.water())
+        if (top) topAlpha.animateTo(if (state.value > 1f) 1f else 0f, Motion.water())
+        if (bottom) bottomAlpha.animateTo(if (state.value < state.maxValue - 1f) 1f else 0f, Motion.water())
     }
     return drawWithContent {
         drawContent()
         val h = height.toPx().coerceAtMost(size.height / 2f)
         if (h <= 0f) return@drawWithContent
-        if (topAlpha.value > 0.01f) {
+        if (top && topAlpha.value > 0.01f) {
             drawRect(
                 brush = Brush.verticalGradient(listOf(color, Color.Transparent)),
                 topLeft = Offset.Zero,
@@ -186,7 +198,7 @@ fun Modifier.fogEdges(
                 alpha = topAlpha.value,
             )
         }
-        if (bottomAlpha.value > 0.01f) {
+        if (bottom && bottomAlpha.value > 0.01f) {
             drawRect(
                 brush = Brush.verticalGradient(listOf(Color.Transparent, color)),
                 topLeft = Offset(0f, size.height - h),
@@ -225,94 +237,63 @@ fun Modifier.fogEdges(
 }
 
 /**
- * Physical veil strengths (left, right) for a **horizontally** scrolling strip.
+ * Permanent edge feather of a horizontally scrolling strip — customer spec (2.1.126):
+ * «حواف الكارت نفسها غيمي دايم بمقدار ١ دي بي من الطرفين» — **1 dp of fade on BOTH physical
+ * edges, always**, independent of scroll position and of overflow.
  *
- * The veil must sit on the edge where content is actually cut, and only there:
- *  - a strip that does not overflow gets NO veil at all (the old fixed gradient always veiled
- *    the first chip of the guide even at rest — «الجزء الغيمي على طرف فقط وليس على حافة
- *    التمرير»);
- *  - at the start of the scroll the start edge (right in RTL, left in LTR) is a hard content
- *    edge and stays clean, while the opposite edge fades;
- *  - at the end of the scroll the roles swap.
+ * The previous implementation was scroll-aware (veil only on the side that still hides
+ * content), which the customer filmed as «يظهر فقط عند أول اسم»: the first chip at rest was
+ * cut hard on its own side, and the veil jumped from side to side while dragging. A constant
+ * 1 dp feather softens the cut edge on both sides at every scroll offset, so the strip reads
+ * as a card sliding under a soft aperture rather than being chopped by a rectangle.
  */
-fun horizontalEdgeFadeTargets(value: Int, maxValue: Int, rtl: Boolean): Pair<Float, Float> {
-    if (maxValue <= 0) return 0f to 0f
-    return horizontalEdgeFadeTargets(
-        awayFromStart = value > 0,
-        beforeEnd = value < maxValue,
-        rtl = rtl,
-    )
+const val HorizontalEdgeFeatherDp = 1f
+
+/**
+ * Fraction of the strip width occupied by the 1 dp feather at **each** edge, for a strip
+ * [widthPx] wide. Pure + symmetric by construction (same value on left and right; clamped to
+ * half the width and to finite non-negative input so it can never produce a degenerate mask).
+ */
+fun horizontalFeatherFraction(featherPx: Float, widthPx: Float): Float {
+    if (!featherPx.isFinite() || !widthPx.isFinite() || featherPx <= 0f || widthPx <= 0f) return 0f
+    return (featherPx / widthPx).coerceIn(0f, 0.5f)
 }
 
 /**
- * The same decision from the two facts the veil actually reacts to — used by the modifier, which
- * reads those two flags through `derivedStateOf` so it does not recompose on every scrolled pixel.
+ * The gradient stops of the permanent feather as fractions of the strip width:
+ * `[0 … f]` fades in on the LEFT edge, `[1 - f … 1]` fades out on the RIGHT edge, and the
+ * middle stays fully opaque. Always present (both ends), never conditional on scroll state.
  */
-fun horizontalEdgeFadeTargets(
-    awayFromStart: Boolean,
-    beforeEnd: Boolean,
-    rtl: Boolean,
-): Pair<Float, Float> = if (rtl) {
-    // RTL: content starts at the physical RIGHT, so the LEFT edge is the one being cut.
-    (if (beforeEnd) 1f else 0f) to (if (awayFromStart) 1f else 0f)
-} else {
-    (if (awayFromStart) 1f else 0f) to (if (beforeEnd) 1f else 0f)
+fun horizontalEdgeFeatherStops(featherPx: Float, widthPx: Float): List<Pair<Float, Float>> {
+    val f = horizontalFeatherFraction(featherPx, widthPx)
+    if (f <= 0f) return listOf(0f to 1f, 1f to 1f)
+    val stops = ArrayList<Pair<Float, Float>>(4)
+    stops += 0f to 0f
+    stops += f to 1f
+    stops += (1f - f) to 1f
+    stops += 1f to 0f
+    return stops
 }
 
 /**
- * Scroll-aware edge veil for a horizontal strip: a `DstIn` fade that exists **only** on the
- * edge where more content is hidden, and melts away with the water spring when that edge is
- * reached. RTL-aware (the strip is mirrored, the physical cut edge is not).
+ * Permanent 1 dp edge feather (`DstIn` mask) on **both** ends of a horizontal strip.
+ * Scroll-independent, RTL/LTR-identical, and zero-allocation per frame (no state reads).
  */
 @Composable
-fun Modifier.horizontalEdgeFade(
-    state: ScrollState,
-    fadeFraction: Float = 0.09f,
-    enabled: Boolean = true,
-): Modifier {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // Two *threshold* reads instead of the raw offset: the veil only cares whether the strip is
-    // away from its start and whether more content is hidden past its end, so the composable
-    // must not recompose on every scrolled pixel.
-    val awayFromStart by remember(state) { derivedStateOf { state.value > 0 } }
-    val beforeEnd by remember(state) {
-        derivedStateOf { state.maxValue > 0 && state.value < state.maxValue }
-    }
-    val hasOverflow by remember(state) { derivedStateOf { state.maxValue > 0 } }
-    val targets: Pair<Float, Float> = if (enabled && hasOverflow) {
-        horizontalEdgeFadeTargets(awayFromStart = awayFromStart, beforeEnd = beforeEnd, rtl = rtl)
-    } else {
-        0f to 0f
-    }
-    // `animateFloatAsState` retargets instead of restarting, so a fast fling keeps the veil
-    // glued to the edge instead of replaying the spring from zero on every frame.
-    val leftStrength by animateFloatAsState(
-        targetValue = targets.first,
-        animationSpec = Motion.water(),
-        label = "edgeFadeLeft",
-    )
-    val rightStrength by animateFloatAsState(
-        targetValue = targets.second,
-        animationSpec = Motion.water(),
-        label = "edgeFadeRight",
-    )
-    return this
-        // `DstIn` needs an offscreen layer, otherwise it would erase what is already on screen.
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            if (leftStrength <= 0.01f && rightStrength <= 0.01f) return@drawWithContent
-            val w = (size.width * fadeFraction).coerceAtMost(size.width / 2f)
-            if (w <= 0f) return@drawWithContent
-            val f = w / size.width
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    0f to Color.Black.copy(alpha = 1f - leftStrength),
-                    f to Color.Black,
-                    (1f - f) to Color.Black,
-                    1f to Color.Black.copy(alpha = 1f - rightStrength),
-                ),
-                blendMode = BlendMode.DstIn,
-            )
+fun Modifier.horizontalEdgeFade(feather: Dp = HorizontalEdgeFeatherDp.dp): Modifier = this
+    // `DstIn` needs an offscreen layer, otherwise it would erase what is already on screen.
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val px = feather.toPx()
+        val pattern = horizontalEdgeFeatherStops(px, size.width)
+        if (pattern.first().second >= 1f && pattern.last().second >= 1f) return@drawWithContent
+        val stops = Array(pattern.size) { i ->
+            val (frac, alpha) = pattern[i]
+            frac to Color.Black.copy(alpha = alpha)
         }
-}
+        drawRect(
+            brush = Brush.horizontalGradient(*stops),
+            blendMode = BlendMode.DstIn,
+        )
+    }

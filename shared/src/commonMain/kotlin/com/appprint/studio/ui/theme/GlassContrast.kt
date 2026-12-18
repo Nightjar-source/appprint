@@ -38,13 +38,20 @@ private const val GlassSheenWorstCase = 0.10f
 const val GlassBodyCeiling = 0.88f
 
 /**
- * Settings-window body opacity — customer requirement (2.1.123): the settings window is
- * essentially opaque (**99 %**) so its text is always perfectly legible over any paper, photo
- * or palette. The 95 dp backdrop blur still runs on top, and [panelModeTint] gives each mode
- * its own specialized surface (dark → deep charcoal, light → porcelain) so the window shows a
- * clear «glimpse» of the active mode instead of one generic grey slab.
+ * Settings-window body opacity — customer requirement (2.1.126): the window must be
+ * **permanently transparent by at least 5 %** («شفافية دائمة مع وضوح بنسبة 5% على الأقل حتى
+ * تكون زجاجية»). 99 % read as a solid slab: the 95 dp blur was invisible and the window looked
+ * like a grey plate (which is also why a momentarily empty panel read as «the background
+ * disappeared»). At 95 % the blur is visible through the body on every frame while the ink
+ * still clears WCAG AA (see `GlassContrastTest`).
  */
-const val PanelBodyAlpha = 0.99f
+const val PanelBodyAlpha = 0.95f
+
+/** The customer's minimum transparency: the body may never exceed `1 - 5 %`. */
+const val PanelMinimumTransparency = 0.05f
+
+/** Upper bound the body may ever reach while keeping the required 5 % transparency. */
+const val PanelBodyAlphaMax = 1f - PanelMinimumTransparency
 
 /**
  * Mode-specialized settings-window tint («لمحة الوضع»): the same tonal container is deepened

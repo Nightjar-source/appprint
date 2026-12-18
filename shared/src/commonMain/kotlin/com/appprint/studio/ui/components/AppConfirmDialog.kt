@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -78,15 +79,17 @@ fun AppConfirmDialog(
                     modifier = Modifier.weight(1f),
                 )
                 // M3 Expressive close: liquid circle → rounded square (near-sharp corners)
-                // with a real ripple — never the hard wedge `IconButtonDefaults.shapes()`
-                // produced on touch.
+                // with a real ripple. Container is `surfaceContainerHighest` (a HIGHER step
+                // than the dialog's `surfaceContainerHigh`) + `zIndex`, so the button reads as
+                // sitting ON the dialog instead of «تحت الخلفية».
                 com.appprint.studio.ui.components.ExpressiveIconButton(
                     onClick = onDismiss,
                     contentDescription = Str.close,
                     size = 40.dp,
-                    containerColor = scheme.surfaceContainerHigh,
+                    containerColor = scheme.surfaceContainerHighest,
                     contentColor = scheme.onSurface,
-                    borderColor = scheme.outlineVariant.copy(alpha = 0.55f),
+                    borderColor = scheme.outlineVariant.copy(alpha = 0.85f),
+                    modifier = Modifier.zIndex(1f),
                 ) {
                     Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(20.dp))
                 }

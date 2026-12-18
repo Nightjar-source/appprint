@@ -3,6 +3,7 @@ package com.appprint.studio.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -55,10 +56,22 @@ class GlassContrastTest {
     }
 
     @Test
-    fun settings_glass_is_99_percent_and_keeps_aa() {
-        // 2.1.123 (customer): the settings window body is 99 % opaque (`PanelBodyAlpha`) so
-        // its text is always crisp over any paper/photo — proven through the same solver
-        // (floor == ceiling) against the sheen worst case, in BOTH modes.
+    fun settings_glass_is_permanently_transparent_by_at_least_five_percent_and_keeps_aa() {
+        // 2.1.126 (customer): «جعل الشفافية دائمة مع وضوح بنسبة 5 % على الأقل حتى تكون
+        // زجاجية» — the settings body must NEVER exceed `1 - 5 %` opacity, on any frame, in
+        // either mode. A constant value (no scroll/state input) makes the transparency
+        // permanent by construction; these assertions pin the number and still prove the ink
+        // clears WCAG AA through the solver at floor == ceiling.
+        assertTrue(
+            PanelBodyAlpha <= 1f - PanelMinimumTransparency + 0.0001f,
+            "settings body alpha=$PanelBodyAlpha is more opaque than the 5 % minimum " +
+                "transparency allows (max ${1f - PanelMinimumTransparency})",
+        )
+        assertTrue(
+            PanelBodyAlpha >= 0.90f,
+            "settings body alpha=$PanelBodyAlpha lost its near-opaque legibility",
+        )
+        assertEquals(0.95f, PanelBodyAlpha, 0.0001f)
         listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
             val alpha = requiredGlassAlpha(
                 container,
@@ -71,12 +84,16 @@ class GlassContrastTest {
                 kotlin.math.abs(alpha - PanelBodyAlpha) < 0.001f,
                 "settings body must be PanelBodyAlpha=$PanelBodyAlpha (got $alpha)",
             )
+            assertTrue(
+                1f - alpha >= PanelMinimumTransparency - 0.0001f,
+                "settings body transparency ${1f - alpha} fell under the 5 % minimum",
+            )
             extremes.forEach { backdrop ->
                 val body = glassComposite(container, backdrop, alpha)
                 inks.forEach { ink ->
                     assertTrue(
                         contrastRatio(ink, body) >= 4.5f,
-                        "ink on the 99 % settings body over $backdrop is under AA (alpha=$alpha)",
+                        "ink on the 95 % settings body over $backdrop is under AA (alpha=$alpha)",
                     )
                 }
             }
@@ -86,7 +103,7 @@ class GlassContrastTest {
     @Test
     fun chrome_glass_stays_frosted_and_keeps_aa() {
         // The floating chrome (pill / rail / top bar) keeps its translucent ceiling so the
-        // 95 dp blur remains visible behind it — only the settings window went to 99 %.
+        // 95 dp blur remains visible behind it — separate from the 95 % settings window body.
         listOf(lightContainer to lightInks, darkContainer to darkInks).forEach { (container, inks) ->
             val alpha = requiredGlassAlpha(container, inks, extremes, floor = 0.62f)
             assertTrue(
@@ -109,7 +126,7 @@ class GlassContrastTest {
     @Test
     fun panel_mode_tint_specializes_each_mode_and_stays_aa() {
         // «لمحة الوضع»: dark mode deepens its glass, light mode lifts it toward porcelain —
-        // each mode shows the surface its own ink belongs on, and both stay AA at 99 %.
+        // each mode shows the surface its own ink belongs on, and both stay AA at 95 %.
         assertTrue(
             panelModeTint(darkContainer).relativeLuminance() < darkContainer.relativeLuminance(),
             "dark mode must deepen the settings tint",
