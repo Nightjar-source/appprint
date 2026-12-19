@@ -126,15 +126,26 @@ fun ExpressiveIconButton(
             .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape, clip = false) else Modifier)
             .clip(shape)
             // Fill + hairline from ONE radius: the pressed container can only ever be a valid
-            // rounded rectangle (circle at rest → rounded square pressed).
+            // rounded rectangle (circle at rest → rounded square pressed). Radius is clamped
+            // again at draw time against the actual box (defensive against any platform/size
+            // mismatch that would invert a corner into a wedge).
             .drawBehind {
-                val corner = CornerRadius(radiusDp.toPx())
+                val maxR = (this.size.minDimension / 2f).coerceAtLeast(0f)
+                val r = radiusDp.toPx().coerceIn(0f, maxR)
+                val corner = CornerRadius(r, r)
                 drawRoundRect(color = containerColor, cornerRadius = corner)
                 if (borderColor != null) {
+                    val stroke = borderWidth.toPx()
+                    val inset = stroke / 2f
                     drawRoundRect(
                         color = borderColor,
-                        cornerRadius = corner,
-                        style = Stroke(width = borderWidth.toPx()),
+                        topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                        size = androidx.compose.ui.geometry.Size(
+                            (this.size.width - stroke).coerceAtLeast(0f),
+                            (this.size.height - stroke).coerceAtLeast(0f),
+                        ),
+                        cornerRadius = CornerRadius((r - inset).coerceAtLeast(0f), (r - inset).coerceAtLeast(0f)),
+                        style = Stroke(width = stroke),
                     )
                 }
             }

@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -300,8 +302,12 @@ private fun PanelScaffold(
                 .fogEdges(state = panelScroll, color = scheme.surfaceContainerLow.copy(alpha = 0.06f), top = false)
                 .ghostRim(34.dp),
         ) {
+            val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp),
+                modifier = Modifier.padding(
+                    start = contentPadding.calculateStartPadding(layoutDir),
+                    end = contentPadding.calculateEndPadding(layoutDir),
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Spacer(Modifier.height(10.dp))
@@ -626,10 +632,17 @@ private fun ModeChip(
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val radius by animateDpAsState(
+        targetValue = if (pressed) 10.dp else 16.dp,
+        animationSpec = Motion.water(),
+        label = "modeChipRadius",
+    )
+    val shape = RoundedCornerShape(radius)
     Column(
         modifier = modifier
-            .clip(StudioShapes.large)
-            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .clip(shape)
+            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh, shape)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -753,20 +766,50 @@ fun CardsPanel(
     val currentType = selected?.type ?: pendingType
 
     PanelScaffold(title = Str.section_cards, state = state, viewModel = viewModel) {
-        PanelSectionHeader(Str.card_type_header)
-        ResponsiveGrid(items = CardType.PRINTABLE, minCellWidth = 150.dp) { type ->
-            TypeGridChip(
-                type = type,
-                active = currentType == type,
-                onClick = {
-                    pendingType = type
-                    selected?.let { sel -> viewModel.applyCardType(sel.id, type) }
-                },
+        var typeExpanded by remember { mutableStateOf(true) }
+        val typeHeaderInteraction = remember { MutableInteractionSource() }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(StudioShapes.large)
+                .pressScale(typeHeaderInteraction)
+                .clickable(interactionSource = typeHeaderInteraction, indication = null) { typeExpanded = !typeExpanded }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) { PanelSectionHeader(Str.card_type_header) }
+            Icon(
+                imageVector = if (typeExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = scheme.onSurfaceVariant,
             )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = typeExpanded,
+            enter = androidx.compose.animation.expandVertically(animationSpec = Motion.waterSize()) + androidx.compose.animation.fadeIn(Motion.effects()),
+            exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize()) + androidx.compose.animation.fadeOut(Motion.effects()),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ResponsiveGrid(items = CardType.PRINTABLE, minCellWidth = 150.dp) { type ->
+                    TypeGridChip(
+                        type = type,
+                        active = currentType == type,
+                        onClick = {
+                            pendingType = type
+                            selected?.let { sel -> viewModel.applyCardType(sel.id, type) }
+                        },
+                    )
+                }
+            }
         }
         // «قياس مخصص» is always reachable: with a card selected the fields resize it, and with
         // nothing selected they create a new custom card at that size and open the picker.
-        if (currentType == CardType.CUSTOM) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = currentType == CardType.CUSTOM,
+            enter = androidx.compose.animation.expandVertically(animationSpec = Motion.waterSize()) + androidx.compose.animation.fadeIn(Motion.effects()),
+            exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize()) + androidx.compose.animation.fadeOut(Motion.effects()),
+        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Keyed on the selected card so switching cards reloads the numbers, while typing
             // keeps the raw text (the field can be cleared instead of fighting a clamp).
             var customW by remember(selected?.id) { mutableStateOf((selected?.widthMm ?: CardType.CUSTOM.widthMm).toInt().toString()) }
@@ -835,11 +878,12 @@ fun CardsPanel(
                 }
             }
         }
+        }
 
         // ── بطاقاتك على الورقة (n) — كل البطاقات مع تعديل مباشر ───────────
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                Str.your_cards.fmt(state.cards.size),
+                Str.your_cards.fmt(state.cards.filter { it.type == currentType }.size),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.weight(1f),
@@ -859,6 +903,7 @@ fun CardsPanel(
                 }
             }
         }
+        val visibleCards = state.cards.filter { it.type == currentType }
         if (state.cards.isEmpty()) {
             Text(
                 Str.empty_title,
@@ -866,8 +911,15 @@ fun CardsPanel(
                 color = com.appprint.studio.ui.theme.glassInkMuted(),
                 modifier = Modifier.padding(vertical = 24.dp),
             )
+        } else if (visibleCards.isEmpty()) {
+            Text(
+                "لا توجد بطاقات من هذا النوع. اختر نوعاً آخر أو غيّر نوع بطاقة محددة.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = com.appprint.studio.ui.theme.glassInkMuted(),
+                modifier = Modifier.padding(vertical = 16.dp),
+            )
         } else {
-            state.cards.forEach { card ->
+            visibleCards.forEach { card ->
                 CardEditorRow(
                     card = card,
                     state = state,
@@ -1174,6 +1226,9 @@ private fun PanelIconPill(
 private fun TypeGridChip(type: CardType, active: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val radius by animateDpAsState(if (pressed) 10.dp else 18.dp, Motion.water(), label = "typeChipRadius")
+    val shape = RoundedCornerShape(radius)
     val iconVector = when (type) {
         CardType.NATIONAL -> Icons.Filled.Person
         CardType.PASSPORT -> Icons.Filled.TravelExplore
@@ -1184,45 +1239,43 @@ private fun TypeGridChip(type: CardType, active: Boolean, onClick: () -> Unit) {
         CardType.STUDENT -> Icons.Filled.School
         CardType.CUSTOM -> Icons.Filled.Tune
     }
+    // Mini card preview keeps the real card proportions (like the original diagram).
+    val aspect = (type.widthMm / type.heightMm).coerceIn(0.72f, 1.75f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // Same fix as PaperSizeChip: a hard 86 dp box chopped the second line at non-1.0
-            // font scales.
-            .heightIn(min = 86.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (active) scheme.primaryContainer else scheme.surfaceContainerHigh)
+            .heightIn(min = 96.dp)
+            .clip(shape)
+            .background(if (active) scheme.primaryContainer else scheme.surfaceContainerHigh, shape)
             .border(
                 width = if (active) 1.5.dp else 1.dp,
                 color = if (active) scheme.primary else scheme.outlineVariant,
-                shape = RoundedCornerShape(18.dp),
+                shape = shape,
             )
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.Center,
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(Color(type.brandColorHex)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(iconVector, contentDescription = null, tint = contrastingTextColor(Color(type.brandColorHex)), modifier = Modifier.size(16.dp))
-            }
-            Text(
-                type.labelAr,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (active) scheme.onPrimaryContainer else scheme.onSurface,
-                maxLines = 2,
-                lineHeight = 15.sp,
-                modifier = Modifier.weight(1f),
-            )
+        Box(
+            modifier = Modifier
+                .height(34.dp)
+                .width((34f * aspect).dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(Color(type.brandColorHex))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(7.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(iconVector, contentDescription = null, tint = contrastingTextColor(Color(type.brandColorHex)), modifier = Modifier.size(15.dp))
         }
-        androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+        Text(
+            type.labelAr,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (active) scheme.onPrimaryContainer else scheme.onSurface,
+            maxLines = 2,
+            lineHeight = 15.sp,
+        )
         Text(
             text = "${type.widthMm} × ${type.heightMm} مم",
             style = MaterialTheme.typography.labelSmall,

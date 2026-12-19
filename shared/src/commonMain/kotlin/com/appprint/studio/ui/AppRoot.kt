@@ -1400,42 +1400,45 @@ private fun RailItem(
             .clickable(interactionSource = interaction, indication = null, onClick = onSelect)
             // Same tab semantics as the bottom pill: state is announced, not just the role.
             .semantics { role = Role.Tab; this.selected = selected }
-            .height(64.dp)
-            .padding(vertical = 6.dp),
+            .height(72.dp)
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(32.dp),
+                .height(30.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                destination.icon,
-                contentDescription = destination.label,
-                tint = iconColor,
-                modifier = Modifier
-                    .size(22.dp)
-                    .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
-            )
-            if (badge != null) {
-                Box(
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    destination.icon,
+                    contentDescription = destination.label,
+                    tint = iconColor,
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .defaultMinSize(minWidth = 20.dp, minHeight = 18.dp)
-                        .clip(StudioShapes.full)
-                        .background(scheme.tertiary)
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        badge,
-                        color = scheme.onTertiary,
-                        fontSize = 8.5.sp,
-                        lineHeight = 9.sp,
-                        maxLines = 1,
-                    )
+                        .size(22.dp)
+                        .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
+                )
+                if (badge != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 10.dp, y = (-6).dp)
+                            .defaultMinSize(minWidth = 18.dp, minHeight = 16.dp)
+                            .clip(StudioShapes.full)
+                            .background(scheme.tertiary)
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            badge,
+                            color = scheme.onTertiary,
+                            fontSize = 8.5.sp,
+                            lineHeight = 9.sp,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
