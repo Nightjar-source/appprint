@@ -1151,33 +1151,36 @@ private fun NavPillItem(
                 .onGloballyPositioned { onIconBounds(it.boundsInRoot()) },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                destination.icon,
-                contentDescription = destination.label,
-                tint = iconColor,
-                modifier = Modifier
-                    .size(17.dp)
-                    .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
-            )
-            if (badge != null) {
-                // HTML: min-w-16px px-1 — grows with the count and is never clipped.
-                Box(
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    destination.icon,
+                    contentDescription = destination.label,
+                    tint = iconColor,
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .defaultMinSize(minWidth = 20.dp, minHeight = 18.dp)
-                        .clip(StudioShapes.full)
-                        .background(scheme.tertiary)
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onTertiary,
-                        fontSize = 8.5.sp,
-                        lineHeight = 9.sp,
-                        maxLines = 1,
-                    )
+                        .size(17.dp)
+                        .graphicsLayer { scaleX = iconScale; scaleY = iconScale },
+                )
+                if (badge != null) {
+                    // Keep the count inside the nav container (anchored to icon, not rail edge).
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 10.dp, y = (-6).dp)
+                            .defaultMinSize(minWidth = 18.dp, minHeight = 16.dp)
+                            .clip(StudioShapes.full)
+                            .background(scheme.tertiary)
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onTertiary,
+                            fontSize = 8.5.sp,
+                            lineHeight = 9.sp,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -1233,14 +1236,14 @@ private fun FloatingRail(
     // caliq5 proportions: the droplet spans the whole rail cell (see indW/indH below) so it
     // reads as the reference pill, and the selected caption sits on the fill (ink solved).
     val railCellW = if (cell != null) cell.width.toFloat() else with(density) { 88.dp.toPx() }
-    val railCellH = if (cell != null) cell.height.toFloat() else with(density) { 64.dp.toPx() }
-    val gapDp = 2.dp
+    val railCellH = if (cell != null) cell.height.toFloat() else with(density) { 72.dp.toPx() }
+    val gapDp = 4.dp
     // caliq5 proportions: the droplet spans the WHOLE rail cell (tabWidth − 4dp), so it covers
     // the icon **and** the caption — not a small icon badge capped at 56dp.
     val indW = with(density) { (railCellW - 4.dp.toPx()).toDp() }
         .coerceIn(44.dp, (railW - 4.dp).coerceAtLeast(44.dp))
     val indH = with(density) { (railCellH - gapDp.toPx() * 2f).toDp() }
-        .coerceIn(44.dp, 60.dp)
+        .coerceIn(44.dp, 64.dp)
     val indHPx = with(density) { indH.toPx() }
     // Root coordinates stay glued to the selected cell even when the rail scrolls; no
     // double scroll subtraction, no RTL mirroring, no index math.
