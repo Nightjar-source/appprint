@@ -637,7 +637,7 @@ private fun ModeChip(
     val pressed by interaction.collectIsPressedAsState()
     val radius by animateDpAsState(
         targetValue = if (pressed) 10.dp else 16.dp,
-        animationSpec = Motion.water(),
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 300f),
         label = "modeChipRadius",
     )
     val shape = RoundedCornerShape(radius)
@@ -1230,7 +1230,7 @@ private fun TypeGridChip(type: CardType, active: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val radius by animateDpAsState(if (pressed) 10.dp else 18.dp, Motion.water(), label = "typeChipRadius")
+    val radius by animateDpAsState(if (pressed) 10.dp else 18.dp, androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 300f), label = "typeChipRadius")
     val shape = RoundedCornerShape(radius)
     val iconVector = when (type) {
         CardType.NATIONAL -> Icons.Filled.Person
