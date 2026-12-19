@@ -504,13 +504,17 @@ private fun EmptyPaperMessage(
                     Text("الكاميرا", fontWeight = FontWeight.Black, fontSize = 11.sp, maxLines = 1)
                 }
             }
+            val demoInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Text(
                 text = "أو جرب بأمثلة تعليمية",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = sheetGreen,
                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
-                modifier = Modifier.padding(top = 12.dp).clickable(onClick = onAddDemoCards),
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .pressScale(demoInteraction)
+                    .clickable(interactionSource = demoInteraction, indication = null, onClick = onAddDemoCards),
             )
         }
     }

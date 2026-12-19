@@ -43,6 +43,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ColumnScope
@@ -306,10 +308,12 @@ private fun PanelScaffold(
         ) {
             val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
             Column(
-                modifier = Modifier.padding(
-                    start = contentPadding.calculateStartPadding(layoutDir),
-                    end = contentPadding.calculateEndPadding(layoutDir),
-                ),
+                modifier = Modifier
+                    .animateContentSize(animationSpec = Motion.waterSize())
+                    .padding(
+                        start = contentPadding.calculateStartPadding(layoutDir),
+                        end = contentPadding.calculateEndPadding(layoutDir),
+                    ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Spacer(Modifier.height(10.dp))
@@ -950,16 +954,24 @@ private fun CardEditorRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
+    val bringIntoView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val totalDeg = SheetArranger.totalRotation(card).toInt()
     val angleSliderState = rememberSliderState(
         value = totalDeg.toFloat(),
         trackRange = 0f..360f,
     )
     angleSliderState.value = totalDeg.toFloat()
+    LaunchedEffect(selected, card.id) {
+        if (selected) {
+            // Long-press on the sheet selects a card; bring it into view inside the panel.
+            bringIntoView.bringIntoView()
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoView)
             .clip(StudioShapes.large)
             .background(if (selected) scheme.surfaceContainerHighest else scheme.surfaceContainer)
             .border(1.5.dp, if (selected) scheme.primary else scheme.outlineVariant, StudioShapes.large)
@@ -1958,15 +1970,17 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 CardType.PRINTABLE.forEach { type ->
                     val isActive = type == activeType
                     val chipInteraction = remember(type) { MutableInteractionSource() }
+                    val chipPressed by chipInteraction.collectIsPressedAsState()
+                    val chipShape = RoundedCornerShape(if (chipPressed) 10.dp else 999.dp)
                     Text(
                         text = type.shortAr,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isActive) scheme.onPrimary else scheme.onSurface,
                         modifier = Modifier
-                            .clip(StudioShapes.full)
-                            .background(if (isActive) scheme.primary else scheme.surfaceContainerHigh)
-                            .border(1.dp, if (isActive) scheme.primary else scheme.outlineVariant, StudioShapes.full)
+                            .clip(chipShape)
+                            .background(if (isActive) scheme.primary else scheme.surfaceContainerHigh, chipShape)
+                            .border(1.dp, if (isActive) scheme.primary else scheme.outlineVariant, chipShape)
                             .pressScale(chipInteraction)
                             .clickable(interactionSource = chipInteraction, indication = null) { selectedType = type }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -1994,15 +2008,21 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                     modifier = Modifier.weight(1f),
                 )
                 if (selectedCard != null && selectedCard.type != activeType) {
+                    val applyInteraction = remember { MutableInteractionSource() }
+                    val applyPressed by applyInteraction.collectIsPressedAsState()
+                    val applyShape = RoundedCornerShape(if (applyPressed) 10.dp else 999.dp)
                     Text(
                         text = Str.apply_on_selected,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Black,
                         color = scheme.onPrimary,
                         modifier = Modifier
-                            .clip(StudioShapes.full)
-                            .background(scheme.primary)
-                            .clickable { viewModel.applyCardType(selectedCard.id, activeType) }
+                            .clip(applyShape)
+                            .background(scheme.primary, applyShape)
+                            .pressScale(applyInteraction)
+                            .clickable(interactionSource = applyInteraction, indication = null) {
+                                viewModel.applyCardType(selectedCard.id, activeType)
+                            }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }

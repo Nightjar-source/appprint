@@ -55,10 +55,12 @@ fun Modifier.liquidGlass(
     rimRadius: Dp = 0.dp,
     /** Explicit body, used by tests. `null` derives it from the live backdrop. */
     tintAlpha: Float? = null,
+    /** Keep chrome/panels at least 10% transparent (alpha <= PanelBodyAlpha) per product spec. */
+    ceiling: Float = PanelBodyAlpha,
 ): Modifier {
     val haze = LocalLiquidGlass.current
     val scheme = MaterialTheme.colorScheme
-    val required = rememberGlassAlpha(container, scheme, floor = 0.55f)
+    val required = rememberGlassAlpha(container, scheme, floor = 0.55f, ceiling = ceiling)
     // Glide between bodies when the paper/theme changes: the surface never snaps.
     val animated by animateFloatAsState(
         targetValue = tintAlpha ?: required,
