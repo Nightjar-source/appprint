@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,11 +125,19 @@ fun PanelToggleRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val radius by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (pressed) 10.dp else 16.dp,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 300f),
+        label = "toggleRowRadius",
+    )
+    val shape = RoundedCornerShape(radius)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainer)
+            .clip(shape)
+            .background(scheme.surfaceContainer, shape)
+            .pressScale(interaction)
             // M3 Expressive touch feedback: the row is a real interactive surface, so it keeps
             // the shared interaction source and a clipped ripple instead of a dead tap area.
             .clickable(
