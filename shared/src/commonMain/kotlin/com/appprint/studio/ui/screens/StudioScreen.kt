@@ -176,6 +176,7 @@ fun StudioScreen(
                     onAddSheet = viewModel::addSheet,
                     onRequestDelete = { page -> onDeletePageIdxChange(page) },
                     onArrange = viewModel::arrangeSmart,
+                    onOpenArrange = { viewModel.setSection(com.appprint.studio.ui.StudioSection.PAPER) },
                     onResetAll = { onClearAllOpenChange(true) },
                 )
             }
@@ -453,6 +454,7 @@ private fun SheetPageBar(
     onAddSheet: () -> Unit,
     onRequestDelete: (Int) -> Unit,
     onArrange: () -> Unit,
+    onOpenArrange: () -> Unit,
     onResetAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -539,17 +541,32 @@ private fun SheetPageBar(
             }
         }
 
-        // M3 filled-tonal button — smart arrange.
+        // M3 filled-tonal button — smart arrange + jump to full arrange tools.
         item(key = "arrange") {
-            FilledTonalButton(
-                onClick = onArrange,
-                shapes = ButtonDefaults.shapes(),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-                modifier = Modifier.heightIn(min = 36.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.size(5.dp))
-                Text("ترتيب ذكي", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                FilledTonalButton(
+                    onClick = onArrange,
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    modifier = Modifier.heightIn(min = 36.dp),
+                ) {
+                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(5.dp))
+                    Text("ترتيب ذكي", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                }
+                com.appprint.studio.ui.components.ExpressiveIconButton(
+                    onClick = onOpenArrange,
+                    contentDescription = "أدوات الترتيب",
+                    size = 36.dp,
+                    containerColor = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer,
+                    borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
+                ) {
+                    Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
             }
         }
 

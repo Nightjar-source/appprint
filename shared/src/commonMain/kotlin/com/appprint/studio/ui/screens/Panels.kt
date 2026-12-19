@@ -139,6 +139,7 @@ import com.appprint.studio.ui.components.PanelSliderRow
 import com.appprint.studio.ui.components.PanelToggleRow
 import com.appprint.studio.ui.components.fogEdges
 import com.appprint.studio.ui.components.horizontalEdgeFade
+import com.appprint.studio.ui.components.horizontalWheelScroll
 import com.appprint.studio.ui.components.overlayVerticalScrollbar
 import com.appprint.studio.ui.components.panelGlass
 import com.appprint.studio.ui.components.pressScale
@@ -172,28 +173,19 @@ private fun PanelScaffold(
 ) {
     val scheme = MaterialTheme.colorScheme
     val showRail = Chrome.railVisible()
-    // Medium+/expanded: the panel starts BELOW the page strip, not above it.
-    // Previously `topReserve + 6` put the floating window over «ورقة 1 / ورقة 2 / البداية من
-    // جديد» (page bar at `topReserve + 12`), creating the «effect/cover above the toolbar»
-    // when a settings window opens. Now it never overlaps the page bar.
-    // BOTH layouts must start BELOW the floating top bar + page strip («ورقة 1 / البداية
-    // من جديد» at `topReserve + 12`, 36 dp tall): the floating panel via its top inset, and
-    // the compact bottom drawer via its MAX height. The old `panelTopInset = 0` on compact
-    // let a tall drawer grow upward over the page bar and the top bar — the «solid color
-    // block above the toolbar» when a settings window opens. The window now never reaches
-    // the page strip on any screen class.
+    // Keep the settings window below the top bar + page strip on every screen class so it
+    // never covers «ورقة 1 / البداية من جديد». We enforce this by LIMITING HEIGHT (maxPanelH),
+    // not by adding an empty top padding — a padding inset made a large dead gap above the
+    // glass panel on browser / wide screens.
     val pageBarClearance = 12.dp + 36.dp + 8.dp
     val topBand = Chrome.topReserve() + pageBarClearance
-    val panelTopInset = if (showRail) topBand else 0.dp
-    // Compact phones: offset the SCROLLING content above the floating nav pill instead of
-    // reserving a fixed dark block. Background remains continuous.
     val bottomScrollInset = 16.dp
     val density = androidx.compose.ui.platform.LocalDensity.current
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     val containerH = with(density) { windowInfo.containerSize.height.toDp() }
-    // Keep a live gap to the bottom chrome as well (16dp floating panel / full nav reserve).
+    // Floating panel sits 16dp above bottom; compact drawer leaves room for the nav pill.
     val bottomBand = if (showRail) 16.dp else Chrome.bottomReserve()
-    val maxPanelH = containerH - topBand - bottomBand - 8.dp
+    val maxPanelH = (containerH - topBand - bottomBand - 8.dp).coerceAtLeast(120.dp)
     // Floating glass window: a real backdrop blur over a 95 % mode-specialized body, with a
     // 1 dp ghost edge. No shadow, no color block — the surface is decisive and still glass.
     val outer = StudioShapes.extraExtraLarge
@@ -230,7 +222,6 @@ private fun PanelScaffold(
             // other (a frame could be clipped to the previous height — read as the window
             // «losing its background» right after it appeared).
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(top = panelTopInset)
             // One stable frame: when the section dispatcher owns the glass it skips this.
             .then(
                 if (LocalPanelFrame.current) {
@@ -1895,29 +1886,22 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 12.dp),
     ) {
         val stripScroll = rememberScrollState()
-        // The scrolling strip keeps a real distance from the settings-window edges
-        // («يجب أن تكون تمرير مسافة تبعد عن طرفي حدود الإعدادات»): the panel's 14 dp content
-        // inset plus a 6 dp strip gutter = 20 dp on both sides, so chips never run into the
-        // rounded rim / vertical scrollbar and the permanent 1 dp feather sits inside the
-        // panel instead of at its border.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp),
-        ) {
+        // Edge-to-edge chip strip: it starts/ends at the window edge (no fake side gutter) and
+        // the 1 dp feather masks the viewport edges so names melt into the glass rim instead of
+        // being cut. Horizontal drag + mouse-wheel scroll are both supported.
+        Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Permanent 1 dp feather on BOTH viewport edges at every scroll offset.
-                    // It wraps `horizontalScroll` (not the scrolled content) so the mask stays
-                    // pinned to the visible strip edges — the old scroll-aware veil only painted
-                    // one side and travelled with the state («يظهر فقط عند أول اسم»).
                     .horizontalEdgeFade()
-                    .horizontalScroll(stripScroll),
+                    .horizontalWheelScroll(stripScroll)
+                    .horizontalScroll(stripScroll)
+                    .padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 CardType.PRINTABLE.forEach { type ->
                     val isActive = type == activeType
+                    val chipInteraction = remember(type) { MutableInteractionSource() }
                     Text(
                         text = type.shortAr,
                         style = MaterialTheme.typography.labelSmall,
@@ -1927,7 +1911,8 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                             .clip(StudioShapes.full)
                             .background(if (isActive) scheme.primary else scheme.surfaceContainerHigh)
                             .border(1.dp, if (isActive) scheme.primary else scheme.outlineVariant, StudioShapes.full)
-                            .clickable { selectedType = type }
+                            .pressScale(chipInteraction)
+                            .clickable(interactionSource = chipInteraction, indication = null) { selectedType = type }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }

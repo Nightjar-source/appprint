@@ -79,8 +79,9 @@ fun HtmlDialog(
                     translationY = (1f - progress.value) * 48f
                 }
                 .clip(StudioShapes.dialog)
-                .background(scheme.surfaceContainerHigh)
-                .border(1.dp, scheme.outlineVariant, StudioShapes.dialog)
+                // 5% transparency (95% body) so popups feel glassy, not solid slabs.
+                .background(scheme.surfaceContainerHigh.copy(alpha = 0.95f))
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.85f), StudioShapes.dialog)
                 .clickable(interactionSource = dialog, indication = null) { /* eat taps */ }
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

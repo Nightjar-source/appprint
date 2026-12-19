@@ -229,6 +229,12 @@ fun QuickActionsSheet(
     onDismiss: () -> Unit,
 ) {
     val card = state.cards.firstOrNull { it.id == state.longPressSheetCardId } ?: return
+    // Long-press means "work on this card": select it and jump the canvas to its sheet so
+    // the card/IDs context and the preview are in sync.
+    androidx.compose.runtime.LaunchedEffect(card.id) {
+        viewModel.selectCard(card.id)
+        viewModel.currentPage(card.page)
+    }
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val totalDeg = SheetArranger.totalRotation(card).toInt()
@@ -315,6 +321,7 @@ fun QuickActionsSheet(
             ) {
                 listOf(0f, 90f, 180f, 270f).forEach { deg ->
                     val selected = totalDeg == deg.toInt()
+                    val snapInteraction = remember(deg) { MutableInteractionSource() }
                     Text(
                         text = "${deg.toInt()}°",
                         fontWeight = FontWeight.ExtraBold,
@@ -327,7 +334,10 @@ fun QuickActionsSheet(
                             .wrapContentHeight(Alignment.CenterVertically)
                             .clip(RoundedCornerShape(percent = 50))
                             .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
-                            .clickable { viewModel.setCardAngle360(card.id, deg, magneticSnap = false) }
+                            .pressScale(snapInteraction)
+                            .clickable(interactionSource = snapInteraction, indication = null) {
+                                viewModel.setCardAngle360(card.id, deg, magneticSnap = false)
+                            }
                             .padding(vertical = 8.dp),
                     )
                 }

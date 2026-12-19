@@ -50,6 +50,8 @@ fun AppConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = StudioShapes.dialog,
+        containerColor = scheme.surfaceContainerHigh.copy(alpha = 0.95f),
+        tonalElevation = 0.dp,
         icon = {
             Box(
                 modifier = Modifier

@@ -276,6 +276,26 @@ fun horizontalEdgeFeatherStops(featherPx: Float, widthPx: Float): List<Pair<Floa
 }
 
 /**
+ * Mouse-wheel / trackpad scroll for a horizontal strip (desktop/web). Vertical wheel delta is
+ * translated to horizontal scroll so the guide chips can be moved without dragging.
+ */
+fun Modifier.horizontalWheelScroll(state: ScrollState): Modifier = this.pointerInput(state) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull() ?: continue
+            val dy = change.scrollDelta.y
+            val dx = change.scrollDelta.x
+            val delta = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) dx else dy
+            if (delta != 0f && state.maxValue > 0) {
+                state.dispatchRawDelta(-delta * 48f)
+                change.consume()
+            }
+        }
+    }
+}
+
+/**
  * Permanent 1 dp edge feather (`DstIn` mask) on **both** ends of a horizontal strip.
  * Scroll-independent, RTL/LTR-identical, and zero-allocation per frame (no state reads).
  */
