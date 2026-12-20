@@ -97,7 +97,6 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -766,6 +765,8 @@ fun CardsPanel(
     onReplaceImage: (Long) -> Unit,
     onClearAllRequest: () -> Unit = {},
     onRequestSwap: (Long) -> Unit = {},
+    typeExpanded: Boolean = true,
+    onTypeExpandedChange: (Boolean) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val selected = state.selectedCard
@@ -773,7 +774,6 @@ fun CardsPanel(
     val currentType = selected?.type ?: pendingType
 
     PanelScaffold(title = Str.section_cards, state = state, viewModel = viewModel) {
-        var typeExpanded by rememberSaveable { mutableStateOf(true) }
         val typeHeaderInteraction = remember { MutableInteractionSource() }
         val typeHeaderPressed by typeHeaderInteraction.collectIsPressedAsState()
         val headerShape = RoundedCornerShape(if (typeHeaderPressed) 12.dp else 16.dp)
@@ -788,7 +788,7 @@ fun CardsPanel(
                 .clip(headerShape)
                 .background(scheme.surfaceContainerHigh.copy(alpha = 0.55f), headerShape)
                 .pressScale(typeHeaderInteraction)
-                .clickable(interactionSource = typeHeaderInteraction, indication = null) { typeExpanded = !typeExpanded }
+                .clickable(interactionSource = typeHeaderInteraction, indication = null) { onTypeExpandedChange(!typeExpanded) }
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

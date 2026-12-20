@@ -405,9 +405,18 @@ private fun SectionPanel(
     onClearAllRequest: () -> Unit,
     onRequestSwap: (Long) -> Unit,
 ) {
+    var cardsTypeExpanded by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     when (section) {
         StudioSection.PAPER -> PaperPanel(state = state, viewModel = viewModel)
-        StudioSection.CARDS -> CardsPanel(state = state, viewModel = viewModel, onReplaceImage = onReplaceImage, onClearAllRequest = onClearAllRequest, onRequestSwap = onRequestSwap)
+        StudioSection.CARDS -> CardsPanel(
+            state = state,
+            viewModel = viewModel,
+            onReplaceImage = onReplaceImage,
+            onClearAllRequest = onClearAllRequest,
+            onRequestSwap = onRequestSwap,
+            typeExpanded = cardsTypeExpanded,
+            onTypeExpandedChange = { cardsTypeExpanded = it },
+        )
         StudioSection.ENHANCE -> EnhancePanel(state = state, viewModel = viewModel)
         StudioSection.BORDERS -> BordersPanel(state = state, viewModel = viewModel)
         StudioSection.GUIDE -> GuidePanel(state = state, viewModel = viewModel)
