@@ -16,12 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -123,32 +119,15 @@ fun ExpressiveIconButton(
                 scaleX = squish
                 scaleY = 1f + (1f - squish) * 0.5f
             }
-            .then(if (elevation > 0.dp) Modifier.shadow(elevation, shape, clip = false) else Modifier)
             .clip(shape)
-            // Fill + hairline from ONE radius: the pressed container can only ever be a valid
-            // rounded rectangle (circle at rest → rounded square pressed). Radius is clamped
-            // again at draw time against the actual box (defensive against any platform/size
-            // mismatch that would invert a corner into a wedge).
-            .drawBehind {
-                val maxR = (this.size.minDimension / 2f).coerceAtLeast(0f)
-                val r = radiusDp.toPx().coerceIn(0f, maxR)
-                val corner = CornerRadius(r, r)
-                drawRoundRect(color = containerColor, cornerRadius = corner)
+            .background(containerColor, shape)
+            .then(
                 if (borderColor != null) {
-                    val stroke = borderWidth.toPx()
-                    val inset = stroke / 2f
-                    drawRoundRect(
-                        color = borderColor,
-                        topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-                        size = androidx.compose.ui.geometry.Size(
-                            (this.size.width - stroke).coerceAtLeast(0f),
-                            (this.size.height - stroke).coerceAtLeast(0f),
-                        ),
-                        cornerRadius = CornerRadius((r - inset).coerceAtLeast(0f), (r - inset).coerceAtLeast(0f)),
-                        style = Stroke(width = stroke),
-                    )
-                }
-            }
+                    Modifier.border(borderWidth, borderColor, shape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(color = contentColor.copy(alpha = 0.30f)),

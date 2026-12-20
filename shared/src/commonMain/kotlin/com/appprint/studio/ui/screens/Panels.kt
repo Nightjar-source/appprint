@@ -96,6 +96,8 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -308,12 +310,10 @@ private fun PanelScaffold(
         ) {
             val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
             Column(
-                modifier = Modifier
-                    .animateContentSize(animationSpec = Motion.waterSize())
-                    .padding(
-                        start = contentPadding.calculateStartPadding(layoutDir),
-                        end = contentPadding.calculateEndPadding(layoutDir),
-                    ),
+                modifier = Modifier.padding(
+                    start = contentPadding.calculateStartPadding(layoutDir),
+                    end = contentPadding.calculateEndPadding(layoutDir),
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Spacer(Modifier.height(10.dp))
@@ -772,29 +772,53 @@ fun CardsPanel(
     val currentType = selected?.type ?: pendingType
 
     PanelScaffold(title = Str.section_cards, state = state, viewModel = viewModel) {
-        var typeExpanded by remember { mutableStateOf(true) }
+        var typeExpanded by rememberSaveable { mutableStateOf(true) }
         val typeHeaderInteraction = remember { MutableInteractionSource() }
+        val typeHeaderPressed by typeHeaderInteraction.collectIsPressedAsState()
+        val headerShape = RoundedCornerShape(if (typeHeaderPressed) 12.dp else 16.dp)
+        val toggleRotation by animateFloatAsState(
+            targetValue = if (typeExpanded) 45f else 0f,
+            animationSpec = Motion.effects(),
+            label = "typeToggleRot",
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(StudioShapes.large)
+                .clip(headerShape)
+                .background(scheme.surfaceContainerHigh.copy(alpha = 0.55f), headerShape)
                 .pressScale(typeHeaderInteraction)
                 .clickable(interactionSource = typeHeaderInteraction, indication = null) { typeExpanded = !typeExpanded }
-                .padding(vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) { PanelSectionHeader(Str.card_type_header) }
-            Text(
-                text = if (typeExpanded) "−" else "+",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = scheme.onSurfaceVariant,
-            )
+            // Light M3-expressive toggle button (+ rotates to × / -) with smooth animation.
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(StudioShapes.full)
+                    .background(scheme.secondaryContainer, StudioShapes.full),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "+",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = scheme.onSecondaryContainer,
+                    modifier = Modifier.graphicsLayer { rotationZ = toggleRotation },
+                )
+            }
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = typeExpanded,
-            enter = androidx.compose.animation.expandVertically(animationSpec = Motion.waterSize()) + androidx.compose.animation.fadeIn(Motion.effects()),
-            exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize()) + androidx.compose.animation.fadeOut(Motion.effects()),
+            enter = androidx.compose.animation.expandVertically(
+                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.92f, stiffness = 320f),
+                expandFrom = Alignment.Top,
+            ) + androidx.compose.animation.fadeIn(Motion.effects()),
+            exit = androidx.compose.animation.shrinkVertically(
+                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.96f, stiffness = 340f),
+                shrinkTowards = Alignment.Top,
+            ) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ResponsiveGrid(items = CardType.PRINTABLE, minCellWidth = 150.dp) { type ->
@@ -1967,6 +1991,8 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                     .padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                // Dynamic safe breathing room at edges (transparent, no color block).
+                Spacer(Modifier.width(10.dp))
                 CardType.PRINTABLE.forEach { type ->
                     val isActive = type == activeType
                     val chipInteraction = remember(type) { MutableInteractionSource() }
@@ -1986,6 +2012,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
+                Spacer(Modifier.width(10.dp))
             }
         }
 
