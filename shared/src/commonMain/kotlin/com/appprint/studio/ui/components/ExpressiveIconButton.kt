@@ -53,9 +53,11 @@ fun settlePressProgress(raw: Float): Float = if (raw.isFinite()) raw.coerceIn(0f
 fun pressedCornerRadius(sizeDp: Float, pressedDp: Float, progress: Float): Float {
     val safeSize = if (sizeDp.isFinite()) sizeDp.coerceAtLeast(1f) else 1f
     val resting = safeSize / 2f
-    val target = if (pressedDp.isFinite()) pressedDp.coerceIn(0f, resting) else resting
+    // Keep a minimum corner (> 0) so no platform renders a degenerate/sharp wedge.
+    val minPressed = (safeSize * 0.18f).coerceAtLeast(4f).coerceAtMost(resting)
+    val target = if (pressedDp.isFinite()) pressedDp.coerceIn(minPressed, resting) else minPressed
     val t = settlePressProgress(progress)
-    return (resting + (target - resting) * t).coerceIn(0f, resting)
+    return (resting + (target - resting) * t).coerceIn(minPressed, resting)
 }
 
 /**

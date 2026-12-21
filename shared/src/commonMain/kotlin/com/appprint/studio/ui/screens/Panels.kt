@@ -266,11 +266,22 @@ private fun PanelScaffold(
                     interactionSource = arrangeInteraction,
                     shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                     modifier = Modifier.heightIn(min = 40.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer6()
                     Text(Str.arrange_smart, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+                com.appprint.studio.ui.components.ExpressiveIconButton(
+                    onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.PAPER) },
+                    contentDescription = "الورقة والترتيب",
+                    size = 36.dp,
+                    containerColor = scheme.secondaryContainer.copy(alpha = 0.72f),
+                    contentColor = scheme.onSecondaryContainer,
+                    borderColor = scheme.outlineVariant.copy(alpha = 0.35f),
+                    modifier = Modifier,
+                ) {
+                    Icon(Icons.Filled.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }
             trailing?.invoke()
@@ -281,7 +292,7 @@ private fun PanelScaffold(
                 interactionSource = doneInteraction,
                 shapes = androidx.compose.material3.ButtonDefaults.shapes(),
                 modifier = Modifier.heightIn(min = 40.dp),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
                 Text(Str.done, fontWeight = FontWeight.Bold)
             }
@@ -986,10 +997,11 @@ private fun CardEditorRow(
         trackRange = 0f..360f,
     )
     angleSliderState.value = totalDeg.toFloat()
-    LaunchedEffect(selected, card.id) {
+    LaunchedEffect(selected, card.id, state.section) {
         if (selected) {
-            // Long-press on the sheet selects a card; bring it into view inside the panel.
-            bringIntoView.bringIntoView()
+            // Wait for section-switch/layout to settle, then bring the selected card into view.
+            kotlinx.coroutines.delay(140)
+            runCatching { bringIntoView.bringIntoView() }
         }
     }
 
