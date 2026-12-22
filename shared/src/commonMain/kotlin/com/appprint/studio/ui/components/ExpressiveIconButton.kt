@@ -110,17 +110,12 @@ fun ExpressiveIconButton(
     val progress = settlePressProgress(morph)
     val radiusDp = pressedCornerRadius(size.value, pressedRadius.value, progress).dp
     val shape: Shape = RoundedCornerShape(radiusDp)
-    val squish = 1f - 0.06f * progress
     // Captured: inside `semantics { … }` the unqualified name would resolve to the
     // receiver's own `contentDescription` property instead of this parameter.
     val description = contentDescription
     Box(
         modifier = modifier
             .size(size)
-            .graphicsLayer {
-                scaleX = squish
-                scaleY = 1f + (1f - squish) * 0.5f
-            }
             .clip(shape)
             .background(containerColor, shape)
             .then(
