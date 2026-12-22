@@ -793,34 +793,30 @@ fun CardsPanel(
             animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 500f),
             label = "typeToggleRot",
         )
-        val toggleBg by androidx.compose.animation.animateColorAsState(
-            targetValue = if (typeExpanded) scheme.secondaryContainer else scheme.surfaceContainerHighest,
-            animationSpec = Motion.effects(),
-            label = "typeToggleBg",
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(headerShape)
-                .background(scheme.surfaceContainerHigh.copy(alpha = 0.45f), headerShape)
+                .background(scheme.surfaceContainerHigh.copy(alpha = 0.55f), headerShape)
                 .pressScale(typeHeaderInteraction)
                 .clickable(interactionSource = typeHeaderInteraction, indication = null) { onTypeExpandedChange(!typeExpanded) }
-                .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = Str.card_type_header,
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
                 color = com.appprint.studio.ui.theme.glassInk(),
                 modifier = Modifier.weight(1f),
             )
+            // M3 expressive toggle: light container, + rotates smoothly to × on open.
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(StudioShapes.full)
-                    .background(toggleBg, StudioShapes.full),
+                    .clip(RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp))
+                    .background(scheme.secondaryContainer, RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -835,11 +831,11 @@ fun CardsPanel(
         androidx.compose.animation.AnimatedVisibility(
             visible = typeExpanded,
             enter = androidx.compose.animation.expandVertically(
-                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 520f),
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 220, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                 expandFrom = Alignment.Top,
-            ) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)),
+            ) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
             exit = androidx.compose.animation.shrinkVertically(
-                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 620f),
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                 shrinkTowards = Alignment.Top,
             ) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
         ) {
@@ -860,14 +856,8 @@ fun CardsPanel(
         // nothing selected they create a new custom card at that size and open the picker.
         androidx.compose.animation.AnimatedVisibility(
             visible = currentType == CardType.CUSTOM,
-            enter = androidx.compose.animation.expandVertically(
-                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 520f),
-                expandFrom = Alignment.Top,
-            ) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)),
-            exit = androidx.compose.animation.shrinkVertically(
-                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 620f),
-                shrinkTowards = Alignment.Top,
-            ) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+            enter = androidx.compose.animation.expandVertically(animationSpec = Motion.waterSize()) + androidx.compose.animation.fadeIn(Motion.effects()),
+            exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize()) + androidx.compose.animation.fadeOut(Motion.effects()),
         ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Keyed on the selected card so switching cards reloads the numbers, while typing

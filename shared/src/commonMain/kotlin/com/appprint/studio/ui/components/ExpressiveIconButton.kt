@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -106,7 +105,7 @@ fun ExpressiveIconButton(
         animationSpec = Motion.water(),
         label = "expressiveIconButtonMorph",
     )
-    // One guarded progress value drives clip, fill, ring and squish in the same frame.
+    // One guarded progress value drives clip, fill, ring and border in the same frame.
     val progress = settlePressProgress(morph)
     val radiusDp = pressedCornerRadius(size.value, pressedRadius.value, progress).dp
     val shape: Shape = RoundedCornerShape(radiusDp)
