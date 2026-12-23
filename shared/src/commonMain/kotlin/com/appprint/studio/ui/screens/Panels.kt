@@ -10,6 +10,7 @@ import com.appprint.studio.core.text.fmt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -97,6 +98,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -272,6 +274,7 @@ private fun PanelScaffold(
                     Spacer6()
                     Text(Str.arrange_smart, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
+                Spacer6()
                 com.appprint.studio.ui.components.ExpressiveIconButton(
                     onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.PAPER) },
                     contentDescription = "الورقة والترتيب",
@@ -782,17 +785,14 @@ fun CardsPanel(
     val scheme = MaterialTheme.colorScheme
     val selected = state.selectedCard
     var pendingType by remember { mutableStateOf(CardType.NATIONAL) }
+    var filterType by rememberSaveable { mutableStateOf<CardType?>(null) }
     val currentType = selected?.type ?: pendingType
+    val activeFilter = filterType
 
     PanelScaffold(title = Str.section_cards, state = state, viewModel = viewModel) {
         val typeHeaderInteraction = remember { MutableInteractionSource() }
         val typeHeaderPressed by typeHeaderInteraction.collectIsPressedAsState()
         val headerShape = RoundedCornerShape(if (typeHeaderPressed) 14.dp else 18.dp)
-        val toggleRotation by animateFloatAsState(
-            targetValue = if (typeExpanded) 45f else 0f,
-            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 500f),
-            label = "typeToggleRot",
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -811,7 +811,7 @@ fun CardsPanel(
                 color = com.appprint.studio.ui.theme.glassInk(),
                 modifier = Modifier.weight(1f),
             )
-            // M3 expressive toggle: light container, + rotates smoothly to × on open.
+            // M3 expressive toggle: centered + / − in a light container.
             Box(
                 modifier = Modifier
                     .size(32.dp)
@@ -819,13 +819,25 @@ fun CardsPanel(
                     .background(scheme.secondaryContainer, RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "+",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSecondaryContainer,
-                    modifier = Modifier.graphicsLayer { rotationZ = toggleRotation },
-                )
+                androidx.compose.animation.AnimatedContent(
+                    targetState = typeExpanded,
+                    transitionSpec = {
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(140)) +
+                            androidx.compose.animation.scaleIn(initialScale = 0.8f, animationSpec = androidx.compose.animation.core.tween(160)))
+                            .togetherWith(
+                                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)) +
+                                    androidx.compose.animation.scaleOut(targetScale = 0.8f, animationSpec = androidx.compose.animation.core.tween(90))
+                            )
+                    },
+                    label = "typeToggleSign",
+                ) { expanded ->
+                    Text(
+                        text = if (expanded) "−" else "+",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSecondaryContainer,
+                    )
+                }
             }
         }
         androidx.compose.animation.AnimatedVisibility(
@@ -840,11 +852,35 @@ fun CardsPanel(
             ) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // "All" = no filter (shows every card/ID).
+                val allInteraction = remember { MutableInteractionSource() }
+                val allPressed by allInteraction.collectIsPressedAsState()
+                val allShape = RoundedCornerShape(if (allPressed) 10.dp else 14.dp)
+                val allActive = activeFilter == null
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(allShape)
+                        .background(if (allActive) scheme.primaryContainer else scheme.surfaceContainerHigh, allShape)
+                        .border(1.dp, if (allActive) scheme.primary else scheme.outlineVariant, allShape)
+                        .pressScale(allInteraction)
+                        .clickable(interactionSource = allInteraction, indication = null) { filterType = null }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "الكل (عرض كل البطاقات)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (allActive) scheme.onPrimaryContainer else scheme.onSurface,
+                    )
+                }
                 ResponsiveGrid(items = CardType.PRINTABLE, minCellWidth = 150.dp) { type ->
                     TypeGridChip(
                         type = type,
-                        active = currentType == type,
+                        active = activeFilter == type,
                         onClick = {
+                            filterType = if (activeFilter == type) null else type
                             pendingType = type
                             selected?.let { sel -> viewModel.applyCardType(sel.id, type) }
                         },
@@ -933,7 +969,7 @@ fun CardsPanel(
         // ── بطاقاتك على الورقة (n) — كل البطاقات مع تعديل مباشر ───────────
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                Str.your_cards.fmt(state.cards.filter { it.type == currentType }.size),
+                Str.your_cards.fmt((if (activeFilter == null) state.cards else state.cards.filter { it.type == activeFilter }).size),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.weight(1f),
@@ -953,7 +989,7 @@ fun CardsPanel(
                 }
             }
         }
-        val visibleCards = state.cards.filter { it.type == currentType }
+        val visibleCards = if (activeFilter == null) state.cards else state.cards.filter { it.type == activeFilter }
         if (state.cards.isEmpty()) {
             Text(
                 Str.empty_title,
