@@ -1574,8 +1574,16 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             }
         }
 
-        // pending bulk-confirm banner (تأكيد / إلغاء) — like the design's inline row
-        state.pendingBulkPatch?.let {
+        // pending bulk-confirm banner (تأكيد / إلغاء) — liquid show/hide, content flows smoothly.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = state.pendingBulkPatch != null,
+            enter = androidx.compose.animation.expandVertically(animationSpec = Motion.waterSize(), expandFrom = Alignment.Top) +
+                androidx.compose.animation.fadeIn(Motion.effects()) +
+                androidx.compose.animation.scaleIn(initialScale = 0.96f, animationSpec = Motion.water()),
+            exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize(), shrinkTowards = Alignment.Top) +
+                androidx.compose.animation.fadeOut(Motion.fast()) +
+                androidx.compose.animation.scaleOut(targetScale = 0.96f, animationSpec = Motion.fast()),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1692,7 +1700,13 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             onCheckedChange = viewModel::setAutoCropEdges,
         )
         // Manual precise crop opens only when its action is selected; drag the edges or use +/-.
-        if (manualCropOpen) ManualCropEditor(selected, viewModel)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = manualCropOpen,
+            enter = androidx.compose.animation.expandVertically(animationSpec = Motion.waterSize(), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(Motion.effects()),
+            exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize(), shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(Motion.fast()),
+        ) {
+            ManualCropEditor(selected, viewModel)
+        }
 
         // فلاتر التحسين السريعة — نفس نمط أيقونات نافذة «Filter» (صورة + سطور) وبأسماء عربية
         PanelSectionHeader(Str.filter_title)
