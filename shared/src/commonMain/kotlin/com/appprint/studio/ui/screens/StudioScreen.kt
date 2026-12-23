@@ -1,4 +1,4 @@
-@file:OptIn(
+﻿@file:OptIn(
     androidx.compose.material3.ExperimentalMaterial3Api::class,
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
 )
@@ -285,8 +285,8 @@ fun StudioScreen(
         // ------------------------------------------ delete page dialog
         deletePageIdx?.let { idx ->
             val count = state.cards.count { it.page == idx }
-            com.appprint.studio.ui.components.HtmlDialog(maxWidth = 384.dp, onDismiss = { onDeletePageIdxChange(null) }) {
-                com.appprint.studio.ui.components.HtmlDialogHeader(Str.delete_page_title.fmt(idx + 1), { onDeletePageIdxChange(null) })
+            com.appprint.studio.ui.components.HtmlDialog(maxWidth = 384.dp, onDismiss = { onDeletePageIdxChange(null) }) { dismiss ->
+                com.appprint.studio.ui.components.HtmlDialogHeader(Str.delete_page_title.fmt(idx + 1), dismiss)
                 Text(
                     text = Str.delete_page_body.fmt(count),
                     fontSize = 12.sp,
@@ -310,8 +310,8 @@ fun StudioScreen(
 
         // ------------------------------------------ clear all dialog
         if (clearAllOpen) {
-            com.appprint.studio.ui.components.HtmlDialog(maxWidth = 320.dp, onDismiss = { onClearAllOpenChange(false) }) {
-                com.appprint.studio.ui.components.HtmlDialogHeader(Str.clear_all_title, { onClearAllOpenChange(false) })
+            com.appprint.studio.ui.components.HtmlDialog(maxWidth = 320.dp, onDismiss = { onClearAllOpenChange(false) }) { dismiss ->
+                com.appprint.studio.ui.components.HtmlDialogHeader(Str.clear_all_title, dismiss)
                 Text(
                     text = Str.clear_all_body,
                     fontSize = 12.sp,
@@ -554,7 +554,7 @@ private fun SheetPageBar(
         item(key = "arrange") {
             FilledTonalButton(
                 onClick = onArrange,
-                shapes = ButtonDefaults.shapes(),
+                
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 modifier = Modifier.heightIn(min = 36.dp),
             ) {
@@ -568,7 +568,7 @@ private fun SheetPageBar(
         item(key = "reset-all") {
             FilledTonalButton(
                 onClick = onResetAll,
-                shapes = ButtonDefaults.shapes(),
+                
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = scheme.tertiaryContainer,
                     contentColor = scheme.onTertiaryContainer,
@@ -592,8 +592,8 @@ private fun SwapPickerSheet(
     onSwap: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    com.appprint.studio.ui.components.HtmlDialog(maxWidth = 384.dp, onDismiss = onDismiss) {
-        com.appprint.studio.ui.components.HtmlDialogHeader(Str.swap_with, onDismiss)
+    com.appprint.studio.ui.components.HtmlDialog(maxWidth = 384.dp, onDismiss = onDismiss) { dismiss ->
+        com.appprint.studio.ui.components.HtmlDialogHeader(Str.swap_with, dismiss)
         val swapScroll = rememberScrollState()
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),

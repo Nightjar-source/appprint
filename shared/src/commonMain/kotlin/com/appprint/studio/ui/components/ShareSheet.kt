@@ -53,8 +53,8 @@ fun ShareSheet(
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    HtmlDialog(maxWidth = 448.dp, onDismiss = onDismiss) {
-        HtmlDialogHeader(Str.share_title, onDismiss)
+    HtmlDialog(maxWidth = 448.dp, onDismiss = onDismiss) { dismiss ->
+        HtmlDialogHeader(Str.share_title, dismiss)
 
         // ── 1) المشاركة الأصلية للتواصل الاجتماعي — full-width primary row ──
         PrimaryShareRow(

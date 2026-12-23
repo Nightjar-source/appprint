@@ -137,6 +137,7 @@ import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.ghostCapsule
 import com.appprint.studio.ui.theme.navIndicatorColors
 import com.appprint.studio.ui.theme.pressMorph
+import com.appprint.studio.ui.theme.pressMorphSurface
 import com.appprint.studio.ui.theme.rememberGlassBodies
 import com.appprint.studio.ui.theme.TabatiTheme
 import dev.chrisbanes.haze.rememberHazeState
@@ -199,7 +200,7 @@ fun AppRoot(
 
         var shareSheetOpen by remember { mutableStateOf(false) }
         var importMenuOpen by remember { mutableStateOf(false) }
-        var addAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        var addMenuAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
         // Dialog/sheet state lives here so one Back handler can close them in strict order.
         var deletePageIdx by remember { mutableStateOf<Int?>(null) }
         var swapFromId by remember { mutableStateOf<Long?>(null) }
@@ -305,6 +306,7 @@ fun AppRoot(
                         onAdd = { importMenuOpen = !importMenuOpen },
                         cardsCount = state.cards.size,
                         menuOpen = importMenuOpen,
+                        onAddAnchor = { addMenuAnchor = it },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 } else {
@@ -333,7 +335,7 @@ fun AppRoot(
                             elevated = true,
                             modifier = Modifier
                                 .testTag("nav-add")
-                                .onGloballyPositioned { addAnchor = it.boundsInRoot() },
+                                .onGloballyPositioned { addMenuAnchor = it.boundsInRoot() },
                         ) {
                             MorphAddIcon(
                                 expanded = importMenuOpen,
@@ -372,7 +374,7 @@ fun AppRoot(
                 onAddDemoCards = viewModel::addSamples,
                 onDismiss = { importMenuOpen = false },
                 hasCards = state.cards.isNotEmpty(),
-                originInRoot = addAnchor,
+                anchorInRoot = addMenuAnchor,
             )
         }
 
@@ -819,6 +821,7 @@ private fun FloatingNavPill(
     cardsCount: Int,
     /** True while the «إضافة بطاقات» dialog is open: the `+` morphs into `−`. */
     menuOpen: Boolean = false,
+    onAddAnchor: (androidx.compose.ui.geometry.Rect) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -853,15 +856,24 @@ private fun FloatingNavPill(
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
     ) {
         // standalone + — outside the pill, the one accented control
-        com.appprint.studio.ui.components.ExpressiveIconButton(
-            onClick = onAdd,
-            contentDescription = Str.add_images,
-            size = 56.dp,
-            containerColor = scheme.primary,
-            contentColor = scheme.onPrimary,
-            borderColor = scheme.primary.copy(alpha = 0.35f),
-            elevation = 12.dp,
-            modifier = Modifier.testTag("nav-add"),
+        val addInteraction = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .shadow(12.dp, StudioShapes.full, clip = false)
+                // Stable circle (no wedge/triangle morph) + liquid press scale, matching M3 expressive.
+                .clip(StudioShapes.full)
+                .background(scheme.primary, StudioShapes.full)
+                .pressScale(addInteraction)
+                .clickable(
+                    interactionSource = addInteraction,
+                    indication = ripple(color = scheme.onPrimary.copy(alpha = 0.28f)),
+                    onClick = onAdd,
+                )
+                .onGloballyPositioned { onAddAnchor(it.boundsInRoot()) }
+                .testTag("nav-add")
+                .semantics { role = Role.Button; contentDescription = Str.add_images },
+            contentAlignment = Alignment.Center,
         ) {
             MorphAddIcon(expanded = menuOpen, tint = scheme.onPrimary)
         }

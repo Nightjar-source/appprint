@@ -1,4 +1,4 @@
-@file:OptIn(
+﻿@file:OptIn(
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
 )
@@ -266,7 +266,7 @@ private fun PanelScaffold(
                 TextButton(
                     onClick = viewModel::arrangeSmart,
                     interactionSource = arrangeInteraction,
-                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    
                     modifier = Modifier.heightIn(min = 40.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 ) {
@@ -293,7 +293,7 @@ private fun PanelScaffold(
             TextButton(
                 onClick = { viewModel.setSection(com.appprint.studio.ui.StudioSection.SHEET) },
                 interactionSource = doneInteraction,
-                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                
                 modifier = Modifier.heightIn(min = 40.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
@@ -521,7 +521,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = viewModel::arrangeSmart,
-                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    
                     modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
@@ -531,7 +531,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 }
                 Button(
                     onClick = viewModel::sortBySize,
-                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -546,7 +546,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             }
             OutlinedButton(
                 onClick = viewModel::regroupSmart,
-                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                
                 colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -630,7 +630,7 @@ fun PaperPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 )
                 OutlinedButton(
                     onClick = viewModel::addSamples,
-                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
                 ) {
@@ -800,9 +800,9 @@ fun CardsPanel(
                 .background(scheme.surfaceContainerHigh.copy(alpha = 0.55f), headerShape)
                 .pressScale(typeHeaderInteraction)
                 .clickable(interactionSource = typeHeaderInteraction, indication = null) { onTypeExpandedChange(!typeExpanded) }
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = Str.card_type_header,
@@ -812,24 +812,23 @@ fun CardsPanel(
                 modifier = Modifier.weight(1f),
             )
             // M3 expressive toggle: centered + / − in a light container.
-            val toggleShape = RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp)
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(toggleShape)
-                    .background(scheme.secondaryContainer.copy(alpha = 0.92f), toggleShape)
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), toggleShape),
+                    .clip(RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp))
+                    .background(scheme.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp))
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.animation.AnimatedContent(
                     targetState = typeExpanded,
                     transitionSpec = {
                         (androidx.compose.animation.fadeIn(Motion.effects()) +
-                            androidx.compose.animation.scaleIn(initialScale = 0.72f, animationSpec = Motion.water())).togetherWith(
-                            androidx.compose.animation.fadeOut(Motion.fast()) +
-                                androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = Motion.fast()),
-                        )
+                            androidx.compose.animation.scaleIn(initialScale = 0.72f, animationSpec = Motion.water())) togetherWith
+                            (androidx.compose.animation.fadeOut(Motion.fast()) +
+                                androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = Motion.fast()))
                     },
+                    contentAlignment = Alignment.Center,
                     label = "typeToggleSign",
                 ) { expanded ->
                     Text(
@@ -852,7 +851,7 @@ fun CardsPanel(
             exit = androidx.compose.animation.shrinkVertically(
                 animationSpec = Motion.waterSize(),
                 shrinkTowards = Alignment.Top,
-            ) + androidx.compose.animation.fadeOut(Motion.effects()),
+            ) + androidx.compose.animation.fadeOut(Motion.fast()),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // "All" = no filter (shows every card/ID).
@@ -956,7 +955,7 @@ fun CardsPanel(
                         val h = customH.toIntOrNull() ?: CardType.CUSTOM.heightMm.toInt()
                         onReplaceImage(viewModel.addCustomCard(w.toFloat(), h.toFloat()))
                     },
-                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = scheme.primary,
                         contentColor = scheme.onPrimary,
@@ -984,7 +983,7 @@ fun CardsPanel(
                         containerColor = scheme.tertiaryContainer,
                         contentColor = scheme.onTertiaryContainer,
                     ),
-                    shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    
                     modifier = Modifier.heightIn(min = 30.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 ) {
@@ -1490,26 +1489,19 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
             com.appprint.studio.ui.components.ExpressiveIconButton(
                 onClick = { crop = nudge(crop, idx, -0.005f) },
                 contentDescription = "-",
-                size = 34.dp,
-                containerColor = scheme.surfaceContainerHigh,
-                contentColor = scheme.onSurface,
-                borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
+                size = 32.dp,
+                containerColor = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
             ) {
                 Icon(Icons.Filled.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
             }
-            Text(
-                ((value * 100f).toInt().toString() + "%"),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.width(44.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+            Text(((value * 100f).toInt().toString() + "%"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(44.dp))
             com.appprint.studio.ui.components.ExpressiveIconButton(
                 onClick = { crop = nudge(crop, idx, 0.005f) },
                 contentDescription = "+",
-                size = 34.dp,
-                containerColor = scheme.surfaceContainerHigh,
-                contentColor = scheme.onSurface,
-                borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
+                size = 32.dp,
+                containerColor = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             }
@@ -1521,16 +1513,16 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
             val fitted = com.appprint.studio.core.export.PrintGeometry.fitToCard(card.imageWidthPx, card.imageHeightPx, card.widthMm, card.heightMm)
             viewModel.setManualCrop(card.id, fitted)
             crop = fitted ?: CropRect.FULL
-        }, modifier = Modifier.weight(1f), shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
+        }, modifier = Modifier.weight(1f)) {
             Text(Str.crop_fit_card, style = MaterialTheme.typography.labelSmall)
         }
-        androidx.compose.material3.TextButton(onClick = { viewModel.resetManualCrop(card.id); crop = CropRect.FULL }, modifier = Modifier.weight(1f), shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
+        androidx.compose.material3.TextButton(onClick = { viewModel.resetManualCrop(card.id); crop = CropRect.FULL }, modifier = Modifier.weight(1f)) {
             Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text(Str.crop_reset, style = MaterialTheme.typography.labelSmall)
         }
     }
-    androidx.compose.material3.Button(onClick = { viewModel.setManualCrop(card.id, crop) }, modifier = Modifier.fillMaxWidth(), shapes = androidx.compose.material3.ButtonDefaults.shapes()) {
+    androidx.compose.material3.Button(onClick = { viewModel.setManualCrop(card.id, crop) }, modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Filled.Crop, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(Str.crop_apply, fontWeight = FontWeight.ExtraBold)
@@ -1879,7 +1871,7 @@ fun BordersPanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         // master switch — full-width primary pill with visibility icon
         Button(
             onClick = viewModel::toggleAllFrames,
-            shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+            
             modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
         ) {
             Icon(
@@ -2082,7 +2074,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // Dynamic safe breathing room at edges (transparent, no color block).
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(10.dp))
                 CardType.PRINTABLE.forEach { type ->
                     val isActive = type == activeType
                     val chipInteraction = remember(type) { MutableInteractionSource() }
@@ -2102,7 +2094,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(10.dp))
             }
         }
 
@@ -2258,7 +2250,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             }
             Button(
                 onClick = { try { uriHandler.openUri(DEV_GITHUB_URL) } catch (_: Throwable) {} },
-                shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                
                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
             ) {
                 Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(18.dp))

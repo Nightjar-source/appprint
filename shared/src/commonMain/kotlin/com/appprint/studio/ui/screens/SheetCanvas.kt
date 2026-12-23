@@ -476,7 +476,6 @@ private fun EmptyPaperMessage(
                 // M3 Expressive filled action — the sheet's primary empty-state affordance.
                 Button(
                     onClick = onPickGallery,
-                    shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = sheetGreen,
                         contentColor = contrastingTextColor(sheetGreen),
@@ -491,7 +490,6 @@ private fun EmptyPaperMessage(
                 // M3 outlined secondary action.
                 OutlinedButton(
                     onClick = onCaptureCamera,
-                    shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.White,
                         contentColor = contrastingTextColor(Color.White),

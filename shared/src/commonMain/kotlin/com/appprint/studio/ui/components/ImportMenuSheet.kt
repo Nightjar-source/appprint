@@ -65,12 +65,12 @@ fun ImportMenuSheet(
     onAddDemoCards: () -> Unit,
     onDismiss: () -> Unit,
     hasCards: Boolean = false,
-    originInRoot: androidx.compose.ui.geometry.Rect? = null,
+    anchorInRoot: androidx.compose.ui.geometry.Rect? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    HtmlDialog(maxWidth = 384.dp, onDismiss = onDismiss, originInRoot = originInRoot) {
-        HtmlDialogHeader("إضافة بطاقات أو مستندات", onDismiss)
+    HtmlDialog(maxWidth = 384.dp, onDismiss = onDismiss, anchorInRoot = anchorInRoot) { dismiss ->
+        HtmlDialogHeader("إضافة بطاقات أو مستندات", dismiss)
 
         // Primary action — gallery
         ImportRow(
@@ -245,7 +245,7 @@ fun QuickActionsSheet(
     )
     angleSliderState.value = totalDeg.toFloat()
 
-    HtmlDialog(maxWidth = 448.dp, onDismiss = onDismiss) {
+    HtmlDialog(maxWidth = 448.dp, onDismiss = onDismiss) { dismiss ->
         // header — name + meta + close
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -265,7 +265,7 @@ fun QuickActionsSheet(
                 )
             }
             com.appprint.studio.ui.components.ExpressiveIconButton(
-                onClick = onDismiss,
+                onClick = dismiss,
                 contentDescription = "إغلاق",
                 size = 40.dp,
                 containerColor = scheme.surfaceContainerHighest,
