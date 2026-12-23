@@ -825,9 +825,10 @@ fun CardsPanel(
                     targetState = typeExpanded,
                     transitionSpec = {
                         (androidx.compose.animation.fadeIn(Motion.effects()) +
-                            androidx.compose.animation.scaleIn(initialScale = 0.72f, animationSpec = Motion.water())) androidx.compose.animation.togetherWith
-                            (androidx.compose.animation.fadeOut(Motion.fast()) +
-                                androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = Motion.fast()))
+                            androidx.compose.animation.scaleIn(initialScale = 0.72f, animationSpec = Motion.water())).togetherWith(
+                            androidx.compose.animation.fadeOut(Motion.fast()) +
+                                androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = Motion.fast()),
+                        )
                     },
                     label = "typeToggleSign",
                 ) { expanded ->

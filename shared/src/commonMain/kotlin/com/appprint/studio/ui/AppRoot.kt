@@ -861,9 +861,7 @@ private fun FloatingNavPill(
             contentColor = scheme.onPrimary,
             borderColor = scheme.primary.copy(alpha = 0.35f),
             elevation = 12.dp,
-            modifier = Modifier
-                .testTag("nav-add")
-                .onGloballyPositioned { addAnchor = it.boundsInRoot() },
+            modifier = Modifier.testTag("nav-add"),
         ) {
             MorphAddIcon(expanded = menuOpen, tint = scheme.onPrimary)
         }
