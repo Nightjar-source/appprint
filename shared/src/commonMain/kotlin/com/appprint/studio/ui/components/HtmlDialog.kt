@@ -27,18 +27,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import com.appprint.studio.ui.theme.StudioShapes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 /**
  * Centered modal dialog exactly like the design (`.m3-dialog`):
@@ -49,12 +57,21 @@ import androidx.compose.ui.unit.dp
 fun HtmlDialog(
     maxWidth: Dp = 384.dp,
     onDismiss: () -> Unit,
+    originInRoot: Rect? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val progress = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var dialogBounds by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 420f))
+        progress.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 420f))
+    }
+    fun dismissWithMotion() {
+        scope.launch {
+            progress.animateTo(0f, spring(dampingRatio = 0.90f, stiffness = 520f))
+            onDismiss()
+        }
     }
     val scrim = remember { MutableInteractionSource() }
     val dialog = remember { MutableInteractionSource() }
@@ -63,8 +80,8 @@ fun HtmlDialog(
             .fillMaxSize()
             // Dialogue content must clear cutouts, status bar and system buttons.
             .safeDrawingPadding()
-            .background(Color.Black.copy(alpha = 0.45f * progress.value))
-            .clickable(interactionSource = scrim, indication = null, onClick = onDismiss)
+            .background(Color.Black.copy(alpha = 0.42f * progress.value))
+            .clickable(interactionSource = scrim, indication = null, onClick = ::dismissWithMotion)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -72,13 +89,28 @@ fun HtmlDialog(
             modifier = Modifier
                 .widthIn(max = maxWidth)
                 .fillMaxWidth()
+                .onGloballyPositioned { dialogBounds = it.boundsInRoot() }
                 .graphicsLayer {
-                    alpha = progress.value
-                    val s = 0.92f + 0.08f * progress.value
-                    transformOrigin = TransformOrigin(0.5f, 1f)
-                    scaleX = s
-                    scaleY = s
-                    translationY = (1f - progress.value) * 72f
+                    val t = progress.value
+                    alpha = t
+                    val origin = originInRoot
+                    val bounds = dialogBounds
+                    if (origin != null && bounds != null && bounds.width > 0f && bounds.height > 0f) {
+                        val pivotX = ((origin.center.x - bounds.left) / bounds.width).coerceIn(0f, 1f)
+                        val pivotY = ((origin.center.y - bounds.top) / bounds.height).coerceIn(0f, 1f)
+                        transformOrigin = TransformOrigin(pivotX, pivotY)
+                        val s = 0.18f + 0.82f * t
+                        scaleX = s
+                        scaleY = s
+                        translationX = (origin.center.x - bounds.center.x) * (1f - t)
+                        translationY = (origin.center.y - bounds.center.y) * (1f - t)
+                    } else {
+                        val s = 0.92f + 0.08f * t
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        scaleX = s
+                        scaleY = s
+                        translationY = (1f - t) * 72f
+                    }
                 }
                 .clip(StudioShapes.dialog)
                 // 10% transparency so popups feel glassy, not solid slabs.

@@ -65,10 +65,11 @@ fun ImportMenuSheet(
     onAddDemoCards: () -> Unit,
     onDismiss: () -> Unit,
     hasCards: Boolean = false,
+    originInRoot: androidx.compose.ui.geometry.Rect? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    HtmlDialog(maxWidth = 384.dp, onDismiss = onDismiss) {
+    HtmlDialog(maxWidth = 384.dp, onDismiss = onDismiss, originInRoot = originInRoot) {
         HtmlDialogHeader("إضافة بطاقات أو مستندات", onDismiss)
 
         // Primary action — gallery

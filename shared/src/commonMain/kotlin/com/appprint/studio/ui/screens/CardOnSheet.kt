@@ -98,6 +98,7 @@ internal fun CardOnSheet(
     val density = LocalDensity.current
     val selected = card.id == state.selectedCardId
     val currentCard by rememberUpdatedState(card)
+    val currentSelected by rememberUpdatedState(selected)
 
     // HTML: transform rotate(card.freeRotation + (compareBefore ? 0 : enhance.tilt))
     val outerAngle = card.freeRotation + if (state.compareBefore) 0f else card.enhance.tilt
@@ -153,6 +154,7 @@ internal fun CardOnSheet(
                         pass = PointerEventPass.Initial,
                     )
                     val pointerId = down.id
+                    val wasSelected = currentSelected
                     viewModel.selectCard(card.id)
                     val startX = currentCard.xMm
                     val startY = currentCard.yMm
@@ -174,7 +176,11 @@ internal fun CardOnSheet(
                         }
                         if (event == null) {
                             longPressSent = true
-                            viewModel.openLongPressSheet(card.id)
+                            if (wasSelected) {
+                                viewModel.selectCard(null)
+                            } else {
+                                viewModel.openLongPressSheet(card.id)
+                            }
                             continue
                         }
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break

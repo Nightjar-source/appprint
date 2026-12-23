@@ -206,7 +206,7 @@ fun PanelGlassSurface(
                     ),
                     shape,
                 )
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.50f), shape)
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.34f), shape)
                 .then(if (rimRadius > 0.dp) Modifier.ghostRim(rimRadius) else Modifier.ghostCapsule()),
         )
         // 3) The settings content itself.
