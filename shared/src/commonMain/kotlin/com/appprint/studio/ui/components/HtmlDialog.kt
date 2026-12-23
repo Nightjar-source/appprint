@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import com.appprint.studio.ui.theme.StudioShapes
@@ -53,7 +54,7 @@ fun HtmlDialog(
     val scheme = MaterialTheme.colorScheme
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 310f))
+        progress.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 420f))
     }
     val scrim = remember { MutableInteractionSource() }
     val dialog = remember { MutableInteractionSource() }
@@ -73,10 +74,11 @@ fun HtmlDialog(
                 .fillMaxWidth()
                 .graphicsLayer {
                     alpha = progress.value
-                    val s = 0.86f + 0.14f * progress.value
+                    val s = 0.92f + 0.08f * progress.value
+                    transformOrigin = TransformOrigin(0.5f, 1f)
                     scaleX = s
                     scaleY = s
-                    translationY = (1f - progress.value) * 48f
+                    translationY = (1f - progress.value) * 72f
                 }
                 .clip(StudioShapes.dialog)
                 // 10% transparency so popups feel glassy, not solid slabs.

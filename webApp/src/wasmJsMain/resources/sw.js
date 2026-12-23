@@ -1,4 +1,4 @@
-const CACHE = 'tabati-v2.1.138';
+const CACHE = 'tabati-v2.1.139';
 
 // Retire legacy unversioned workers that cached a stale webApp.js with a missing .wasm hash.
 if (!self.location.search.includes('v=')) {
