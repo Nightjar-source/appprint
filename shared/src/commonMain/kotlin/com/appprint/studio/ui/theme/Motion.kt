@@ -26,6 +26,12 @@ object Motion {
     /** Effects curve — fast attack, soft settle. */
     fun effects(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.96f, stiffness = 380f)
 
+    /** M3 Expressive spatial spring: playful but controlled (shape/position). */
+    fun expressiveSpatial(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.72f, stiffness = 520f)
+
+    /** M3 Expressive effects spring: snappy color/alpha without overshoot. */
+    fun expressiveEffects(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.92f, stiffness = 700f)
+
     fun fastDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = 0.72f, stiffness = 460f)
 
     fun defaultDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = 0.78f, stiffness = 310f)

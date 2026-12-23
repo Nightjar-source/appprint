@@ -80,8 +80,8 @@ fun pressedCornerRadius(sizeDp: Float, pressedDp: Float, progress: Float): Float
  * The container always paints a tonal background (never a transparent ghost), so buttons on
  * the glass bars read as buttons again.
  *
- * @param pressedRadius corner radius while pressed. Defaults to 25 % of the button size
- *   (10 dp on a 40 dp button) — the «حدود شبه حادة» M3 Expressive pressed state.
+ * @param pressedRadius corner radius while pressed. Defaults to 35 % of the button size
+ *   (M3 Expressive circle -> rounded-square morph, stable on all platforms).
  */
 @Composable
 fun ExpressiveIconButton(
@@ -94,7 +94,7 @@ fun ExpressiveIconButton(
     borderWidth: Dp = 1.dp,
     elevation: Dp = 0.dp,
     enabled: Boolean = true,
-    pressedRadius: Dp = size * 0.25f,
+    pressedRadius: Dp = size * 0.35f,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -102,7 +102,7 @@ fun ExpressiveIconButton(
     val pressed by interaction.collectIsPressedAsState()
     val morph by animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
-        animationSpec = Motion.water(),
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 600f),
         label = "expressiveIconButtonMorph",
     )
     // One guarded progress value drives clip, fill, ring and border in the same frame.
