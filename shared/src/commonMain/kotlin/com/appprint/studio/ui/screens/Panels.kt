@@ -1529,6 +1529,7 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
                 }
             }
         }
+        }
         // Zoom controls for the crop preview (inspect detail, then drag edges at 1x).
         Row(
             modifier = Modifier
