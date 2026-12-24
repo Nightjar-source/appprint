@@ -178,12 +178,9 @@ internal fun CardOnSheet(
                         }
                         if (event == null) {
                             longPressSent = true
-                            if (wasSelected) {
-                                viewModel.selectCard(null)
-                            } else {
-                                onLongPressAnchor(cardCoordinates?.boundsInRoot())
-                                viewModel.openLongPressSheet(card.id)
-                            }
+                            // Keep the card selected and open quick actions (never deselect on long-press).
+                            onLongPressAnchor(cardCoordinates?.boundsInRoot())
+                            viewModel.openLongPressSheet(card.id)
                             continue
                         }
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break
