@@ -50,7 +50,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -94,7 +93,6 @@ internal fun CardOnSheet(
     viewModel: TabatiViewModel,
     dpPerMm: Float,
     zoom: Float = 1f,
-    onLongPressAnchor: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -181,7 +179,6 @@ internal fun CardOnSheet(
                             if (wasSelected) {
                                 viewModel.selectCard(null)
                             } else {
-                                onLongPressAnchor(cardCoordinates?.boundsInRoot())
                                 viewModel.openLongPressSheet(card.id)
                             }
                             continue

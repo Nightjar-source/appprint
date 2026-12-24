@@ -324,11 +324,10 @@ private fun PanelScaffold(
         ) {
             val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
             Column(
-                modifier = Modifier
-                    .padding(
-                        start = contentPadding.calculateStartPadding(layoutDir),
-                        end = contentPadding.calculateEndPadding(layoutDir),
-                    ),
+                modifier = Modifier.padding(
+                    start = contentPadding.calculateStartPadding(layoutDir),
+                    end = contentPadding.calculateEndPadding(layoutDir),
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Spacer(Modifier.height(10.dp))
@@ -788,13 +787,6 @@ fun CardsPanel(
     var pendingType by remember { mutableStateOf(CardType.NATIONAL) }
     var filterType by rememberSaveable { mutableStateOf<CardType?>(null) }
     val currentType = selected?.type ?: pendingType
-    // If the selected card is hidden by the current filter, auto-clear filter so edit/scroll works.
-    LaunchedEffect(selected?.id, selected?.type) {
-        val sel = selected
-        if (sel != null && filterType != null && sel.type != filterType) {
-            filterType = null
-        }
-    }
     val activeFilter = filterType
 
     PanelScaffold(title = Str.section_cards, state = state, viewModel = viewModel) {
@@ -819,24 +811,13 @@ fun CardsPanel(
                 color = com.appprint.studio.ui.theme.glassInk(),
                 modifier = Modifier.weight(1f),
             )
-            // M3 expressive toggle: centered + / − in a light container (liquid morph).
-            val toggleMorph by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (typeHeaderPressed) 1f else 0f,
-                animationSpec = Motion.water(),
-                label = "typeToggleMorph",
-            )
-            val toggleShape = RoundedCornerShape((16f - 6f * toggleMorph).dp)
+            // M3 expressive toggle: centered + / − in a light container.
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .graphicsLayer {
-                        val s = 1f - 0.08f * toggleMorph
-                        scaleX = s
-                        scaleY = s
-                    }
-                    .clip(toggleShape)
-                    .background(scheme.secondaryContainer.copy(alpha = 0.96f), toggleShape)
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), toggleShape),
+                    .clip(RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp))
+                    .background(scheme.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp))
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.animation.AnimatedContent(
@@ -845,8 +826,7 @@ fun CardsPanel(
                         (androidx.compose.animation.fadeIn(Motion.effects()) +
                             androidx.compose.animation.scaleIn(initialScale = 0.72f, animationSpec = Motion.water())) togetherWith
                             (androidx.compose.animation.fadeOut(Motion.fast()) +
-                                androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = Motion.fast())) using
-                            androidx.compose.animation.SizeTransform(clip = false) { _, _ -> Motion.waterSize() }
+                                androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = Motion.fast()))
                     },
                     contentAlignment = Alignment.Center,
                     label = "typeToggleSign",
@@ -857,7 +837,6 @@ fun CardsPanel(
                         fontWeight = FontWeight.Bold,
                         color = scheme.onSecondaryContainer,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
                         lineHeight = 20.sp,
                     )
                 }
@@ -865,10 +844,14 @@ fun CardsPanel(
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = typeExpanded,
-            enter = androidx.compose.animation.fadeIn(Motion.effects()) +
-                androidx.compose.animation.expandVertically(animationSpec = Motion.waterSize(), expandFrom = Alignment.Top),
-            exit = androidx.compose.animation.fadeOut(Motion.fast()) +
-                androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize(), shrinkTowards = Alignment.Top),
+            enter = androidx.compose.animation.expandVertically(
+                animationSpec = Motion.waterSize(),
+                expandFrom = Alignment.Top,
+            ) + androidx.compose.animation.fadeIn(Motion.effects()),
+            exit = androidx.compose.animation.shrinkVertically(
+                animationSpec = Motion.waterSize(),
+                shrinkTowards = Alignment.Top,
+            ) + androidx.compose.animation.fadeOut(Motion.fast()),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // "All" = no filter (shows every card/ID).
@@ -901,6 +884,7 @@ fun CardsPanel(
                         onClick = {
                             filterType = if (activeFilter == type) null else type
                             pendingType = type
+                            selected?.let { sel -> viewModel.applyCardType(sel.id, type) }
                         },
                     )
                 }
@@ -2104,7 +2088,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // Dynamic safe breathing room at edges (transparent, no color block).
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(10.dp))
                 CardType.PRINTABLE.forEach { type ->
                     val isActive = type == activeType
                     val chipInteraction = remember(type) { MutableInteractionSource() }
@@ -2124,7 +2108,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(10.dp))
             }
         }
 

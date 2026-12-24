@@ -228,7 +228,6 @@ fun QuickActionsSheet(
     onReplaceImage: (Long) -> Unit,
     onRequestSwap: () -> Unit,
     onDismiss: () -> Unit,
-    anchorInRoot: androidx.compose.ui.geometry.Rect? = null,
 ) {
     val card = state.cards.firstOrNull { it.id == state.longPressSheetCardId } ?: return
     // Long-press means "work on this card": select it and jump the canvas to its sheet so
@@ -246,7 +245,7 @@ fun QuickActionsSheet(
     )
     angleSliderState.value = totalDeg.toFloat()
 
-    HtmlDialog(maxWidth = 448.dp, onDismiss = onDismiss, anchorInRoot = anchorInRoot) { dismiss ->
+    HtmlDialog(maxWidth = 448.dp, onDismiss = onDismiss) { dismiss ->
         // header — name + meta + close
         Row(
             verticalAlignment = Alignment.CenterVertically,

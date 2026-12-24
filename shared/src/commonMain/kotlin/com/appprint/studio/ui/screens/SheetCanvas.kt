@@ -100,7 +100,6 @@ fun SheetCanvas(
     onPickGallery: () -> Unit = {},
     onCaptureCamera: () -> Unit = {},
     onAddDemoCards: () -> Unit = {},
-    onLongPressAnchor: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
 ) {
     val settings = state.settings
     val density = LocalDensity.current
@@ -342,7 +341,6 @@ fun SheetCanvas(
                                                 viewModel = viewModel,
                                                 dpPerMm = DP_PER_MM,
                                                 zoom = zoom,
-                                                onLongPressAnchor = onLongPressAnchor,
                                             )
                                         }
                                     }

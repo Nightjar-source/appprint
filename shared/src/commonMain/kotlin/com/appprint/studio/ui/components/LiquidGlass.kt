@@ -161,8 +161,7 @@ fun PanelGlassSurface(
     )
     val glassTint = base.copy(alpha = animated)
     val style = HazeBlurStyle {
-        // 10% transparency must remain visible: blur softens but does not fully hide the canvas.
-        blurRadius(72.dp)
+        blurRadius(95.dp)
         backgroundColor(Color.Transparent)
         noiseFactor(0f)
     }
