@@ -116,11 +116,6 @@ fun ExpressiveIconButton(
     Box(
         modifier = modifier
             .size(size)
-            .graphicsLayer {
-                val squish = 1f - 0.08f * progress
-                scaleX = squish
-                scaleY = 1f + (1f - squish) * 0.55f
-            }
             .clip(shape)
             .background(containerColor, shape)
             .then(
