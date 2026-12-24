@@ -788,6 +788,13 @@ fun CardsPanel(
     var pendingType by remember { mutableStateOf(CardType.NATIONAL) }
     var filterType by rememberSaveable { mutableStateOf<CardType?>(null) }
     val currentType = selected?.type ?: pendingType
+    // If the selected card is hidden by the current filter, auto-clear filter so edit/scroll works.
+    LaunchedEffect(selected?.id, selected?.type) {
+        val sel = selected
+        if (sel != null && filterType != null && sel.type != filterType) {
+            filterType = null
+        }
+    }
     val activeFilter = filterType
 
     PanelScaffold(title = Str.section_cards, state = state, viewModel = viewModel) {
