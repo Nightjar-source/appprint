@@ -325,7 +325,6 @@ private fun PanelScaffold(
             val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
             Column(
                 modifier = Modifier
-                    .animateContentSize(animationSpec = Motion.waterSize())
                     .padding(
                         start = contentPadding.calculateStartPadding(layoutDir),
                         end = contentPadding.calculateEndPadding(layoutDir),
