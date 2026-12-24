@@ -1540,7 +1540,7 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val zChip = scheme.surface.copy(alpha = 0.82f)
-            androidx.compose.material3.Surface(shape = StudioShapes.pill, color = zChip) {
+            androidx.compose.material3.Surface(shape = StudioShapes.full, color = zChip) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
                     com.appprint.studio.ui.components.ExpressiveIconButton(
                         onClick = {
