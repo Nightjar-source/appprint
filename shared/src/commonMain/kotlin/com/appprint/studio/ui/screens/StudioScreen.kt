@@ -518,13 +518,15 @@ private fun SheetPageBar(
                     {
                         // M3 Expressive close affordance: liquid circle → rounded square with
                         // a real ripple (never the hard wedge `IconButtonDefaults.shapes()` made).
+                        var deleteAnchor by remember(page) { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
                         com.appprint.studio.ui.components.ExpressiveIconButton(
-                            onClick = { onRequestDelete(page) },
+                            onClick = { onRequestDelete(page, deleteAnchor) },
                             contentDescription = "حذف الورقة",
                             size = 28.dp,
                             pressedRadius = 7.dp,
                             containerColor = scheme.errorContainer,
                             contentColor = scheme.onErrorContainer,
+                            modifier = Modifier.onGloballyPositioned { deleteAnchor = it.boundsInRoot() },
                         ) {
                             Icon(
                                 Icons.Filled.Close,

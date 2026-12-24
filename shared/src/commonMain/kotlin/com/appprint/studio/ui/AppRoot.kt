@@ -1071,7 +1071,10 @@ private fun MorphAddIcon(expanded: Boolean, tint: androidx.compose.ui.graphics.C
                 (fadeIn(animationSpec = Motion.water()) +
                     scaleIn(initialScale = 0.5f, animationSpec = Motion.water())) togetherWith
                     (fadeOut(animationSpec = Motion.fast()) +
-                        scaleOut(targetScale = 0.5f, animationSpec = Motion.fast()))
+                        scaleOut(targetScale = 0.5f, animationSpec = Motion.fast())) using
+                    // clip=false: the rotating + glyph must never be clipped to the animating
+                    // bounds mid-morph — the shaved glyph is what read as a «مثلث».
+                    androidx.compose.animation.SizeTransform(clip = false) { _, _ -> Motion.waterSize() }
             },
             label = "addMorphGlyph",
         ) { open ->

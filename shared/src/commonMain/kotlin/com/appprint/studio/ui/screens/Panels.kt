@@ -819,12 +819,20 @@ fun CardsPanel(
                 modifier = Modifier.weight(1f),
             )
             // M3 expressive toggle: centered + / − in a light container.
+            // ONE animated radius drives clip + background + border in the same frame, so the
+            // pressed morph is a valid rounded rect on every backend (never a wedge/triangle).
+            val toggleMorph by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (typeHeaderPressed) 1f else 0f,
+                animationSpec = Motion.water(),
+                label = "typeToggleMorph",
+            )
+            val toggleShape = RoundedCornerShape((16f - 6f * toggleMorph).dp)
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp))
-                    .background(scheme.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp))
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(if (typeHeaderPressed) 10.dp else 16.dp)),
+                    .clip(toggleShape)
+                    .background(scheme.secondaryContainer.copy(alpha = 0.96f), toggleShape)
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), toggleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.animation.AnimatedContent(
@@ -833,7 +841,10 @@ fun CardsPanel(
                         (androidx.compose.animation.fadeIn(Motion.effects()) +
                             androidx.compose.animation.scaleIn(initialScale = 0.72f, animationSpec = Motion.water())) togetherWith
                             (androidx.compose.animation.fadeOut(Motion.fast()) +
-                                androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = Motion.fast()))
+                                androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = Motion.fast())) using
+                            // clip=false: the default SizeTransform clips the +/− glyph to the
+                            // animating bounds mid-swap — the shaved glyph read as a «مثلث».
+                            androidx.compose.animation.SizeTransform(clip = false) { _, _ -> Motion.waterSize() }
                     },
                     contentAlignment = Alignment.Center,
                     label = "typeToggleSign",
@@ -844,6 +855,8 @@ fun CardsPanel(
                         fontWeight = FontWeight.Bold,
                         color = scheme.onSecondaryContainer,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        // fillMaxWidth + center: the glyph advance can never look off-center.
+                        modifier = Modifier.fillMaxWidth(),
                         lineHeight = 20.sp,
                     )
                 }
@@ -1562,6 +1575,13 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
     // Crop is a mode, not a permanent block: it appears only after tapping «قص يدوي» and
     // closes when the target card changes, so its preview is never shown unbidden.
     LaunchedEffect(selectedId) { manualCropOpen = false }
+    // Quick action «قص يدوي دقيق» (long-press menu): open this panel with the editor expanded.
+    LaunchedEffect(state.openManualCropRequest) {
+        if (state.openManualCropRequest) {
+            manualCropOpen = true
+            viewModel.consumeManualCropRequest()
+        }
+    }
 
     PanelScaffold(title = Str.section_enhance, state = state, viewModel = viewModel) {
         if (state.cards.size > 1) {

@@ -380,6 +380,15 @@ fun QuickActionsSheet(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickActionButton(
+                    icon = Icons.Filled.Crop,
+                    label = "قص يدوي دقيق",
+                    container = scheme.primaryContainer,
+                    onContainer = scheme.onPrimaryContainer,
+                    modifier = Modifier.weight(1f),
+                ) { viewModel.requestManualCrop(); viewModel.setSection(com.appprint.studio.ui.StudioSection.ENHANCE); onDismiss() }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionButton(
                     icon = Icons.Filled.Image,
                     label = "استبدال الصورة",
                     modifier = Modifier.weight(1f),

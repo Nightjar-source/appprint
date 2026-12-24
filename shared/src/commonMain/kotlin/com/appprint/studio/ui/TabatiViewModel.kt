@@ -60,6 +60,8 @@ data class TabatiUiState(
     val pendingBulkPatch: EnhanceSettings? = null,
     /** Card long-pressed for the quick context sheet (430 ms hold). */
     val longPressSheetCardId: Long? = null,
+    /** One-shot request to open the manual crop editor in «التحسين» for the selected card. */
+    val openManualCropRequest: Boolean = false,
     /** True while a bulk enhance pixel pass is running. */
     val processing: Boolean = false,
     val toast: TabatiToast? = null,
@@ -470,6 +472,10 @@ class TabatiViewModel : ViewModel() {
         it.copy(longPressSheetCardId = id, selectedCardId = id)
     }
     fun dismissLongPressSheet() = _state.update { it.copy(longPressSheetCardId = null) }
+
+    /** Quick action ??? ?????: open the enhance panel with the manual crop editor expanded. */
+    fun requestManualCrop() = _state.update { it.copy(openManualCropRequest = true) }
+    fun consumeManualCropRequest() = _state.update { it.copy(openManualCropRequest = false) }
     fun toggleCompareBefore() = _state.update { it.copy(compareBefore = !it.compareBefore) }
     fun setZoomMode(mode: ZoomMode) = _state.update { it.copy(zoomMode = mode) }
     fun setManualZoom(percent: Float) = _state.update { it.copy(manualZoomPercent = percent.coerceIn(50f, 200f)) }
