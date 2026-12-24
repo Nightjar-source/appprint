@@ -133,6 +133,7 @@ fun StudioScreen(
     val isExpanded = Chrome.isExpanded()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var dialogAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var longPressAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         val floatingPanelWidth = if (isExpanded) 410.dp else 370.dp
@@ -157,6 +158,7 @@ fun StudioScreen(
             onPickGallery = onPickGallery,
             onCaptureCamera = onCaptureCamera,
             onAddDemoCards = viewModel::addSamples,
+            onLongPressAnchor = { longPressAnchor = it },
         )
         if (state.cards.isNotEmpty()) {
             // Floating page strip — clears the rail on the start side, remaining fully
@@ -266,8 +268,9 @@ fun StudioScreen(
                     state = state,
                     viewModel = viewModel,
                     onReplaceImage = onReplaceImage,
-                    onRequestSwap = { onSwapFromIdChange(longPressedId) },
-                    onDismiss = viewModel::dismissLongPressSheet,
+                    onRequestSwap = { dialogAnchor = longPressAnchor; onSwapFromIdChange(longPressedId) },
+                    onDismiss = { longPressAnchor = null; viewModel.dismissLongPressSheet() },
+                    anchorInRoot = longPressAnchor,
                 )
             }
         }
