@@ -201,6 +201,7 @@ fun AppRoot(
         var shareSheetOpen by remember { mutableStateOf(false) }
         var importMenuOpen by remember { mutableStateOf(false) }
         var addMenuAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        var shareAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
         // Dialog/sheet state lives here so one Back handler can close them in strict order.
         var deletePageIdx by remember { mutableStateOf<Int?>(null) }
         var swapFromId by remember { mutableStateOf<Long?>(null) }
@@ -279,6 +280,7 @@ fun AppRoot(
                     onBackToSheet = { viewModel.setSection(StudioSection.SHEET) },
                     onCycleTheme = viewModel::cycleTheme,
                     onShare = { withInterstitial { shareSheetOpen = true } },
+                    onShareAnchor = { shareAnchor = it },
                     onExportPdf = {
                         withInterstitial {
                             notificationPermissionRequester()
@@ -389,7 +391,8 @@ fun AppRoot(
                 onSaveHtml = { notificationPermissionRequester(); viewModel.downloadHtml() },
                 onSharePdf = viewModel::sharePdf,
                 onSharePreview = { notificationPermissionRequester(); viewModel.sharePreview() },
-                onDismiss = { shareSheetOpen = false },
+                onDismiss = { shareSheetOpen = false; shareAnchor = null },
+                anchorInRoot = shareAnchor,
             )
         }
 
@@ -432,6 +435,8 @@ private fun FloatingTopBar(
     onZoomOut: () -> Unit,
     onZoomFit: () -> Unit,
     onZoomToggle: () -> Unit,
+    /** Live bounds of the share button - its dialog grows from it and returns to it. */
+    onShareAnchor: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // One shared-element host for the whole bar: the Fit/130 % control is the SAME button in
@@ -444,6 +449,7 @@ private fun FloatingTopBar(
             onBackToSheet = onBackToSheet,
             onCycleTheme = onCycleTheme,
             onShare = onShare,
+            onShareAnchor = onShareAnchor,
             onExportPdf = onExportPdf,
             onZoomIn = onZoomIn,
             onZoomOut = onZoomOut,
@@ -463,6 +469,7 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
     onBackToSheet: () -> Unit,
     onCycleTheme: () -> Unit,
     onShare: () -> Unit,
+    onShareAnchor: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
     onExportPdf: () -> Unit,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
@@ -657,6 +664,7 @@ private fun androidx.compose.animation.SharedTransitionScope.TopBarRow(
             size = 40.dp,
             container = scheme.secondaryContainer,
             tint = scheme.onSecondaryContainer,
+            modifier = Modifier.onGloballyPositioned { onShareAnchor(it.boundsInRoot()) },
         ) {
             Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
         }

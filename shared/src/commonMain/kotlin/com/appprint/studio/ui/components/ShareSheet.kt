@@ -50,10 +50,12 @@ fun ShareSheet(
     onSharePdf: () -> Unit,
     onSharePreview: () -> Unit,
     onDismiss: () -> Unit,
+    /** Triggering share-button bounds: the dialog grows from it and returns to it. */
+    anchorInRoot: androidx.compose.ui.geometry.Rect? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    HtmlDialog(maxWidth = 448.dp, onDismiss = onDismiss) { dismiss ->
+    HtmlDialog(maxWidth = 448.dp, onDismiss = onDismiss, anchorInRoot = anchorInRoot) { dismiss ->
         HtmlDialogHeader(Str.share_title, dismiss)
 
         // ── 1) المشاركة الأصلية للتواصل الاجتماعي — full-width primary row ──

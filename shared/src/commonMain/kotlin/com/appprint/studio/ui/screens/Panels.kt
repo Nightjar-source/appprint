@@ -1412,6 +1412,10 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     val bitmap = rememberCardBitmap(card.imageUri.orEmpty())
     var crop by remember(card.id, card.crop) { mutableStateOf((card.crop ?: CropRect.FULL).normalized()) }
     var edge by remember { mutableStateOf(0) } // 0=left 1=top 2=right 3=bottom
+    // Pinch-zoom + two-finger pan for the crop preview. Visual only — the drag math below
+    // maps pointer positions through this transform, so edges stay 1:1 with the finger.
+    var cropZoom by remember(card.id) { mutableStateOf(1f) }
+    var cropPan by remember(card.id) { mutableStateOf(Offset.Zero) }
     val ratio = if (bitmap != null && bitmap.height > 0) bitmap.width.toFloat() / bitmap.height else (card.widthMm / card.heightMm).coerceIn(0.4f, 2.5f)
     val density = LocalDensity.current
     val bringIntoView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -1438,32 +1442,60 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
         val h = w / ratio.coerceIn(0.4f, 2.5f)
         val wPx = with(density) { w.toPx() }.coerceAtLeast(1f)
         val hPx = with(density) { h.toPx() }.coerceAtLeast(1f)
+        // Zoom clamp: the zoomed content must keep covering the whole preview box.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(h)
-                .pointerInput(wPx, hPx) {
+                .pointerInput(wPx, hPx, cropZoom, cropPan) {
+                    // When zoomed in, a single-finger drag pans the image (so the user can
+                    // inspect detail). At 1x, a drag moves the nearest crop edge.
                     detectDragGestures(
                         onDragStart = { pos ->
-                            val dl = abs(pos.x - crop.left * wPx)
-                            val dt = abs(pos.y - crop.top * hPx)
-                            val dr = abs(pos.x - crop.right * wPx)
-                            val db = abs(pos.y - crop.bottom * hPx)
-                            edge = listOf(dl, dt, dr, db).indexOf(minOf(dl, dt, dr, db))
+                            if (cropZoom <= 1.01f) {
+                                val cx = (pos.x - cropPan.x) / cropZoom
+                                val cy = (pos.y - cropPan.y) / cropZoom
+                                val dl = abs(cx - crop.left * wPx)
+                                val dt = abs(cy - crop.top * hPx)
+                                val dr = abs(cx - crop.right * wPx)
+                                val db = abs(cy - crop.bottom * hPx)
+                                edge = listOf(dl, dt, dr, db).indexOf(minOf(dl, dt, dr, db))
+                            }
                         },
-                        onDrag = { change, _ ->
-                            val nx = (change.position.x / wPx).coerceIn(0f, 1f)
-                            val ny = (change.position.y / hPx).coerceIn(0f, 1f)
-                            crop = when (edge) {
-                                0 -> crop.copy(left = nx.coerceAtMost(crop.right - 0.02f)).normalized()
-                                1 -> crop.copy(top = ny.coerceAtMost(crop.bottom - 0.02f)).normalized()
-                                2 -> crop.copy(right = nx.coerceAtLeast(crop.left + 0.02f)).normalized()
-                                else -> crop.copy(bottom = ny.coerceAtLeast(crop.top + 0.02f)).normalized()
+                        onDrag = { change, dragAmount ->
+                            if (cropZoom > 1.01f) {
+                                val maxPanX = ((cropZoom - 1f) / 2f) * wPx
+                                val maxPanY = ((cropZoom - 1f) / 2f) * hPx
+                                cropPan = Offset(
+                                    (cropPan.x + dragAmount.x).coerceIn(-maxPanX, maxPanX),
+                                    (cropPan.y + dragAmount.y).coerceIn(-maxPanY, maxPanY),
+                                )
+                            } else {
+                                val cx = (change.position.x - cropPan.x) / cropZoom
+                                val cy = (change.position.y - cropPan.y) / cropZoom
+                                val nx = (cx / wPx).coerceIn(0f, 1f)
+                                val ny = (cy / hPx).coerceIn(0f, 1f)
+                                crop = when (edge) {
+                                    0 -> crop.copy(left = nx.coerceAtMost(crop.right - 0.02f)).normalized()
+                                    1 -> crop.copy(top = ny.coerceAtMost(crop.bottom - 0.02f)).normalized()
+                                    2 -> crop.copy(right = nx.coerceAtLeast(crop.left + 0.02f)).normalized()
+                                    else -> crop.copy(bottom = ny.coerceAtLeast(crop.top + 0.02f)).normalized()
+                                }
                             }
                         },
                     )
                 },
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = cropZoom
+                        scaleY = cropZoom
+                        translationX = cropPan.x
+                        translationY = cropPan.y
+                    },
+            ) {
             if (bitmap != null) {
                 Image(bitmap = bitmap, contentDescription = card.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
@@ -1497,6 +1529,54 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
                 }
             }
         }
+        // Zoom controls for the crop preview (inspect detail, then drag edges at 1x).
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val zChip = scheme.surface.copy(alpha = 0.82f)
+            androidx.compose.material3.Surface(shape = StudioShapes.pill, color = zChip) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
+                    com.appprint.studio.ui.components.ExpressiveIconButton(
+                        onClick = {
+                            val next = (cropZoom - 0.25f).coerceIn(1f, 4f)
+                            val maxPanX = ((next - 1f) / 2f) * wPx
+                            val maxPanY = ((next - 1f) / 2f) * hPx
+                            cropZoom = next
+                            cropPan = if (next <= 1.01f) Offset.Zero else Offset(cropPan.x.coerceIn(-maxPanX, maxPanX), cropPan.y.coerceIn(-maxPanY, maxPanY))
+                        },
+                        contentDescription = "????? ????????",
+                        size = 28.dp,
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    ) { Icon(Icons.Filled.Remove, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                    Text("${(cropZoom * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp), color = scheme.onSurface)
+                    com.appprint.studio.ui.components.ExpressiveIconButton(
+                        onClick = { cropZoom = (cropZoom + 0.25f).coerceIn(1f, 4f) },
+                        contentDescription = "????? ????????",
+                        size = 28.dp,
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    ) { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                    if (cropZoom > 1.01f) {
+                        androidx.compose.material3.TextButton(onClick = { cropZoom = 1f; cropPan = Offset.Zero }) {
+                            Text("?????", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (cropZoom > 1.01f) {
+        Text(
+            "???? ?????? ?????? ????????. ??? ??????? ??? 100% ?????? ???? ????.",
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant,
+        )
     }
 
     // Precise numeric fallback +/- controls (no dragging required).
