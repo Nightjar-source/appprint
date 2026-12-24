@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
@@ -115,6 +116,11 @@ fun ExpressiveIconButton(
     Box(
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                val squish = 1f - 0.08f * progress
+                scaleX = squish
+                scaleY = 1f + (1f - squish) * 0.55f
+            }
             .clip(shape)
             .background(containerColor, shape)
             .then(

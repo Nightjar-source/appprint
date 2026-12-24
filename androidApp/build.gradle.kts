@@ -22,8 +22,8 @@ android {
         applicationId = "com.appprint.studio"
         minSdk = 26
         targetSdk = 37
-        versionCode = 170
-        versionName = "2.1.143"
+        versionCode = 171
+        versionName = "2.1.144"
         resourceConfigurations += listOf("ar", "en")
     }
 
