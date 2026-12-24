@@ -787,6 +787,13 @@ fun CardsPanel(
     var pendingType by remember { mutableStateOf(CardType.NATIONAL) }
     var filterType by rememberSaveable { mutableStateOf<CardType?>(null) }
     val currentType = selected?.type ?: pendingType
+    // Keep selected card visible when coming from quick actions (edit size / scroll).
+    LaunchedEffect(selected?.id, selected?.type) {
+        val sel = selected
+        if (sel != null && filterType != null && sel.type != filterType) {
+            filterType = null
+        }
+    }
     val activeFilter = filterType
 
     PanelScaffold(title = Str.section_cards, state = state, viewModel = viewModel) {
@@ -2088,7 +2095,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // Dynamic safe breathing room at edges (transparent, no color block).
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(16.dp))
                 CardType.PRINTABLE.forEach { type ->
                     val isActive = type == activeType
                     val chipInteraction = remember(type) { MutableInteractionSource() }
@@ -2108,7 +2115,7 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(16.dp))
             }
         }
 

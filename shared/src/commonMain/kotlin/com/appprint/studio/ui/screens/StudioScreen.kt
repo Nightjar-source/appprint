@@ -83,7 +83,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -129,6 +132,8 @@ fun StudioScreen(
     val showRail = Chrome.railVisible()
     val isExpanded = Chrome.isExpanded()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var dialogAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var longPressAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         val floatingPanelWidth = if (isExpanded) 410.dp else 370.dp
@@ -153,6 +158,7 @@ fun StudioScreen(
             onPickGallery = onPickGallery,
             onCaptureCamera = onCaptureCamera,
             onAddDemoCards = viewModel::addSamples,
+            onLongPressAnchor = { longPressAnchor = it },
         )
         if (state.cards.isNotEmpty()) {
             // Floating page strip — clears the rail on the start side, remaining fully
@@ -174,10 +180,10 @@ fun StudioScreen(
                     state = state,
                     onSelectPage = viewModel::currentPage,
                     onAddSheet = viewModel::addSheet,
-                    onRequestDelete = { page -> onDeletePageIdxChange(page) },
+                    onRequestDelete = { page, anchor -> dialogAnchor = anchor; onDeletePageIdxChange(page) },
                     onArrange = viewModel::arrangeSmart,
                     onOpenArrange = { viewModel.setSection(com.appprint.studio.ui.StudioSection.PAPER) },
-                    onResetAll = { onClearAllOpenChange(true) },
+                    onResetAll = { anchor -> dialogAnchor = anchor; onClearAllOpenChange(true) },
                 )
             }
         }
@@ -262,8 +268,9 @@ fun StudioScreen(
                     state = state,
                     viewModel = viewModel,
                     onReplaceImage = onReplaceImage,
-                    onRequestSwap = { onSwapFromIdChange(longPressedId) },
-                    onDismiss = viewModel::dismissLongPressSheet,
+                    onRequestSwap = { dialogAnchor = longPressAnchor; onSwapFromIdChange(longPressedId) },
+                    onDismiss = { longPressAnchor = null; viewModel.dismissLongPressSheet() },
+                    anchorInRoot = longPressAnchor,
                 )
             }
         }
@@ -274,18 +281,20 @@ fun StudioScreen(
             SwapPickerSheet(
                 fromId = swapId,
                 state = state,
+                anchorInRoot = dialogAnchor,
                 onSwap = { targetId ->
                     viewModel.swapCardsPositions(swapId, targetId)
+                    dialogAnchor = null
                     onSwapFromIdChange(null)
                 },
-                onDismiss = { onSwapFromIdChange(null) },
+                onDismiss = { dialogAnchor = null; onSwapFromIdChange(null) },
             )
         }
 
         // ------------------------------------------ delete page dialog
         deletePageIdx?.let { idx ->
             val count = state.cards.count { it.page == idx }
-            com.appprint.studio.ui.components.HtmlDialog(maxWidth = 384.dp, onDismiss = { onDeletePageIdxChange(null) }) { dismiss ->
+            com.appprint.studio.ui.components.HtmlDialog(maxWidth = 384.dp, onDismiss = { dialogAnchor = null; onDeletePageIdxChange(null) }, anchorInRoot = dialogAnchor) { dismiss ->
                 com.appprint.studio.ui.components.HtmlDialogHeader(Str.delete_page_title.fmt(idx + 1), dismiss)
                 Text(
                     text = Str.delete_page_body.fmt(count),
@@ -297,20 +306,20 @@ fun StudioScreen(
                     container = MaterialTheme.colorScheme.primary,
                     content = MaterialTheme.colorScheme.onPrimary,
                     label = Str.delete_page_keep,
-                    onClick = { viewModel.deletePageKeepCards(idx); onDeletePageIdxChange(null) },
+                    onClick = { viewModel.deletePageKeepCards(idx); dialogAnchor = null; onDeletePageIdxChange(null) },
                 )
                 HtmlDialogButton(
                     container = MaterialTheme.colorScheme.tertiary,
                     content = MaterialTheme.colorScheme.onTertiary,
                     label = Str.delete_page_cards,
-                    onClick = { viewModel.deletePageWithCards(idx); onDeletePageIdxChange(null) },
+                    onClick = { viewModel.deletePageWithCards(idx); dialogAnchor = null; onDeletePageIdxChange(null) },
                 )
             }
         }
 
         // ------------------------------------------ clear all dialog
         if (clearAllOpen) {
-            com.appprint.studio.ui.components.HtmlDialog(maxWidth = 320.dp, onDismiss = { onClearAllOpenChange(false) }) { dismiss ->
+            com.appprint.studio.ui.components.HtmlDialog(maxWidth = 320.dp, onDismiss = { dialogAnchor = null; onClearAllOpenChange(false) }, anchorInRoot = dialogAnchor) { dismiss ->
                 com.appprint.studio.ui.components.HtmlDialogHeader(Str.clear_all_title, dismiss)
                 Text(
                     text = Str.clear_all_body,
@@ -323,7 +332,7 @@ fun StudioScreen(
                         container = MaterialTheme.colorScheme.surfaceContainerHighest,
                         content = MaterialTheme.colorScheme.onSurface,
                         label = Str.clear_all_cancel,
-                        onClick = { onClearAllOpenChange(false) },
+                        onClick = { dialogAnchor = null; onClearAllOpenChange(false) },
                         modifier = Modifier.weight(1f),
                         fontWeight = FontWeight.ExtraBold,
                     )
@@ -331,7 +340,7 @@ fun StudioScreen(
                         container = MaterialTheme.colorScheme.tertiary,
                         content = MaterialTheme.colorScheme.onTertiary,
                         label = Str.clear_all_confirm,
-                        onClick = { viewModel.clearAll(); onClearAllOpenChange(false) },
+                        onClick = { viewModel.clearAll(); dialogAnchor = null; onClearAllOpenChange(false) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -354,6 +363,8 @@ private fun SectionHost(
     // painted AFTER the blur, so no Haze/Skia backend can draw the captured canvas over the
     // settings window (the reported «تختفي الخلفية الإعدادات» on the Guide page / PWA).
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var dialogAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var longPressAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     CompositionLocalProvider(LocalPanelFrame provides false) {
         com.appprint.studio.ui.components.PanelGlassSurface(
             modifier = Modifier.fillMaxWidth(),
@@ -461,10 +472,10 @@ private fun SheetPageBar(
     state: com.appprint.studio.ui.TabatiUiState,
     onSelectPage: (Int) -> Unit,
     onAddSheet: () -> Unit,
-    onRequestDelete: (Int) -> Unit,
+    onRequestDelete: (Int, androidx.compose.ui.geometry.Rect?) -> Unit,
     onArrange: () -> Unit,
     onOpenArrange: () -> Unit,
-    onResetAll: () -> Unit,
+    onResetAll: (androidx.compose.ui.geometry.Rect?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -566,15 +577,17 @@ private fun SheetPageBar(
 
         // M3 filled-tonal button (tertiary) — reset the workspace.
         item(key = "reset-all") {
+            var resetAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             FilledTonalButton(
-                onClick = onResetAll,
-                
+                onClick = { onResetAll(resetAnchor) },
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = scheme.tertiaryContainer,
                     contentColor = scheme.onTertiaryContainer,
                 ),
                 contentPadding = PaddingValues(horizontal = 14.dp),
-                modifier = Modifier.heightIn(min = 36.dp),
+                modifier = Modifier
+                    .heightIn(min = 36.dp)
+                    .onGloballyPositioned { resetAnchor = it.boundsInRoot() },
             ) {
                 Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.size(5.dp))
@@ -589,10 +602,11 @@ private fun SheetPageBar(
 private fun SwapPickerSheet(
     fromId: Long,
     state: com.appprint.studio.ui.TabatiUiState,
+    anchorInRoot: androidx.compose.ui.geometry.Rect? = null,
     onSwap: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    com.appprint.studio.ui.components.HtmlDialog(maxWidth = 384.dp, onDismiss = onDismiss) { dismiss ->
+    com.appprint.studio.ui.components.HtmlDialog(maxWidth = 384.dp, onDismiss = onDismiss, anchorInRoot = anchorInRoot) { dismiss ->
         com.appprint.studio.ui.components.HtmlDialogHeader(Str.swap_with, dismiss)
         val swapScroll = rememberScrollState()
         Column(
