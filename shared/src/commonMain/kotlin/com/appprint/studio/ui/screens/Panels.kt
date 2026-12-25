@@ -853,16 +853,24 @@ fun CardsPanel(
                 MorphSign(expanded = typeExpanded, tint = scheme.onSecondaryContainer)
             }
         }
+        // ONE M3 Expressive spring drives height AND alpha together: mismatched specs made
+        // opacity disappear before the collapse finished (the reported «ومضة عند الغلق»).
+        val dropdownSize = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntSize>(
+            dampingRatio = 0.88f, stiffness = 420f,
+        )
+        val dropdownFade = androidx.compose.animation.core.spring<Float>(
+            dampingRatio = 0.88f, stiffness = 420f,
+        )
         androidx.compose.animation.AnimatedVisibility(
             visible = typeExpanded,
             enter = androidx.compose.animation.expandVertically(
-                animationSpec = Motion.waterSize(),
+                animationSpec = dropdownSize,
                 expandFrom = Alignment.Top,
-            ) + androidx.compose.animation.fadeIn(Motion.effects()),
+            ) + androidx.compose.animation.fadeIn(dropdownFade),
             exit = androidx.compose.animation.shrinkVertically(
-                animationSpec = Motion.waterSize(),
+                animationSpec = dropdownSize,
                 shrinkTowards = Alignment.Top,
-            ) + androidx.compose.animation.fadeOut(Motion.fast()),
+            ) + androidx.compose.animation.fadeOut(dropdownFade),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // "All" = no filter (shows every card/ID).
@@ -1427,13 +1435,18 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     ) {
     PanelSectionHeader(Str.manual_crop)
     Text(Str.manual_crop_hint, style = MaterialTheme.typography.bodySmall, color = com.appprint.studio.ui.theme.glassInkMuted())
-    // Official-size chips (existing guide types) — one tap locks the crop to the official ratio.
+    // Official-size chips (existing guide types) ? one tap locks the crop to the official ratio.
+    val officialScroll = rememberScrollState()
+    LaunchedEffect(officialType) {
+        val idx = CardType.PRINTABLE.indexOf(officialType).coerceAtLeast(0)
+        officialScroll.animateScrollTo((idx * 92).coerceAtMost(officialScroll.maxValue))
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+            .horizontalEdgeFade(feather = 16.dp)
+            .horizontalScroll(officialScroll),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),    ) {
         CardType.PRINTABLE.forEach { type ->
             val active = officialType == type
             val chipInteraction = remember(type) { MutableInteractionSource() }
@@ -1540,64 +1553,86 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
                 drawLine(if (edge == 1) scheme.primary else Color.White, Offset(rect.left, rect.top), Offset(rect.right, rect.top), if (edge == 1) activeWidth else edgeWidth)
                 drawLine(if (edge == 2) scheme.primary else Color.White, Offset(rect.right, rect.top), Offset(rect.right, rect.bottom), if (edge == 2) activeWidth else edgeWidth)
                 drawLine(if (edge == 3) scheme.primary else Color.White, Offset(rect.left, rect.bottom), Offset(rect.right, rect.bottom), if (edge == 3) activeWidth else edgeWidth)
-                val r = 6.dp.toPx()
+                // Corner L-brackets + FOUR grouped oval handles (top/bottom horizontal,
+                // left/right vertical) instead of eight scattered dots.
+                val corner = 14.dp.toPx()
+                val bracketW = 3.dp.toPx()
                 listOf(
-                    rect.topLeft,
-                    Offset(rect.left, rect.bottom),
-                    Offset(rect.right, rect.top),
-                    rect.bottomRight,
-                    Offset(rect.center.x, rect.top),
-                    Offset(rect.center.x, rect.bottom),
-                    Offset(rect.left, rect.center.y),
-                    Offset(rect.right, rect.center.y),
-                ).forEach { p ->
-                    drawCircle(Color.White, r + 1.5f, p)
-                    drawCircle(scheme.primary, r, p)
+                    Offset(rect.left, rect.top) to Pair(1f, 1f),
+                    Offset(rect.right, rect.top) to Pair(-1f, 1f),
+                    Offset(rect.left, rect.bottom) to Pair(1f, -1f),
+                    Offset(rect.right, rect.bottom) to Pair(-1f, -1f),
+                ).forEach { (p, dir) ->
+                    drawLine(Color.White, p, Offset(p.x + corner * dir.first, p.y), bracketW)
+                    drawLine(Color.White, p, Offset(p.x, p.y + corner * dir.second), bracketW)
                 }
-            }
-        }
-        }
-        // Zoom controls for the crop preview (inspect detail, then drag edges at 1x).
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            val zChip = scheme.surface.copy(alpha = 0.82f)
-            androidx.compose.material3.Surface(shape = StudioShapes.full, color = zChip) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
-                    com.appprint.studio.ui.components.ExpressiveIconButton(
-                        onClick = {
-                            val next = (cropZoom - 0.25f).coerceIn(1f, 4f)
-                            val maxPanX = ((next - 1f) / 2f) * wPx
-                            val maxPanY = ((next - 1f) / 2f) * hPx
-                            cropZoom = next
-                            cropPan = if (next <= 1.01f) Offset.Zero else Offset(cropPan.x.coerceIn(-maxPanX, maxPanX), cropPan.y.coerceIn(-maxPanY, maxPanY))
-                        },
-                        contentDescription = "تصغير المعاينة",
-                        size = 28.dp,
-                        containerColor = scheme.secondaryContainer,
-                        contentColor = scheme.onSecondaryContainer,
-                    ) { Icon(Icons.Filled.Remove, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                    Text("${(cropZoom * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp), color = scheme.onSurface)
-                    com.appprint.studio.ui.components.ExpressiveIconButton(
-                        onClick = { cropZoom = (cropZoom + 0.25f).coerceIn(1f, 4f) },
-                        contentDescription = "تصغير المعاينة",
-                        size = 28.dp,
-                        containerColor = scheme.secondaryContainer,
-                        contentColor = scheme.onSecondaryContainer,
-                    ) { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                    if (cropZoom > 1.01f) {
-                        androidx.compose.material3.TextButton(onClick = { cropZoom = 1f; cropPan = Offset.Zero }) {
-                            Text("إعادة", style = MaterialTheme.typography.labelSmall)
-                        }
+                fun oval(cx: Float, cy: Float, horizontal: Boolean, selected: Boolean) {
+                    val long = 38.dp.toPx()
+                    val short = 11.dp.toPx()
+                    val w = if (horizontal) long else short
+                    val h = if (horizontal) short else long
+                    val tl = Offset(cx - w / 2f, cy - h / 2f)
+                    val cr = androidx.compose.ui.geometry.CornerRadius(minOf(w, h) / 2f, minOf(w, h) / 2f)
+                    drawRoundRect(Color.White, topLeft = Offset(tl.x - 1f, tl.y - 1f), size = Size(w + 2f, h + 2f), cornerRadius = cr)
+                    drawRoundRect(if (selected) scheme.primary else scheme.primaryContainer, topLeft = tl, size = Size(w, h), cornerRadius = cr)
+                    val grip = 12.dp.toPx()
+                    if (horizontal) {
+                        drawLine(Color.White, Offset(cx - grip / 2f, cy), Offset(cx + grip / 2f, cy), 1.4.dp.toPx())
+                    } else {
+                        drawLine(Color.White, Offset(cx, cy - grip / 2f), Offset(cx, cy + grip / 2f), 1.4.dp.toPx())
                     }
                 }
+                oval(rect.center.x, rect.top, true, edge == 1)
+                oval(rect.center.x, rect.bottom, true, edge == 3)
+                oval(rect.left, rect.center.y, false, edge == 0)
+                oval(rect.right, rect.center.y, false, edge == 2)
             }
         }
+        }
+    }
+    // Zoom + reset controls at the TOP of the preview (never covering the oval handles),
+    // beside a «الافتراضي» chip that restores the default card / ID ratio.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        androidx.compose.material3.Surface(shape = StudioShapes.full, color = scheme.surfaceContainerHigh) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
+                com.appprint.studio.ui.components.ExpressiveIconButton(
+                    onClick = {
+                        val next = (cropZoom - 0.25f).coerceIn(1f, 4f)
+                        val maxPanX = ((next - 1f) / 2f) * wPx
+                        val maxPanY = ((next - 1f) / 2f) * hPx
+                        cropZoom = next
+                        cropPan = if (next <= 1.01f) Offset.Zero else Offset(cropPan.x.coerceIn(-maxPanX, maxPanX), cropPan.y.coerceIn(-maxPanY, maxPanY))
+                    },
+                    contentDescription = "تصغير المعاينة",
+                    size = 28.dp,
+                    containerColor = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer,
+                ) { Icon(Icons.Filled.Remove, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                Text("${(cropZoom * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp), color = scheme.onSurface)
+                com.appprint.studio.ui.components.ExpressiveIconButton(
+                    onClick = { cropZoom = (cropZoom + 0.25f).coerceIn(1f, 4f) },
+                    contentDescription = "تكبير المعاينة",
+                    size = 28.dp,
+                    containerColor = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer,
+                ) { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                androidx.compose.material3.TextButton(onClick = { cropZoom = 1f; cropPan = Offset.Zero }) {
+                    Text("إعادة الحجم", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        androidx.compose.material3.TextButton(
+            onClick = {
+                officialType = null
+                val fitted = com.appprint.studio.core.export.PrintGeometry.fitToCard(card.imageWidthPx, card.imageHeightPx, card.widthMm, card.heightMm)
+                crop = fitted ?: CropRect.FULL
+                cropZoom = 1f; cropPan = Offset.Zero
+            },
+        ) { Text("الافتراضي للبطاقة", style = MaterialTheme.typography.labelSmall) }
     }
     if (cropZoom > 1.01f) {
         Text(
@@ -1607,64 +1642,54 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
         )
     }
 
-    // Precise numeric fallback +/- controls in a compact 2×2 grid (fits without scrolling).
-    listOf(
-        listOf(Str.crop_left to 0, Str.crop_top to 1),
-        listOf(Str.crop_right to 2, Str.crop_bottom to 3),
-    ).forEach { pair ->
+    // Precise edge controls grouped by axis: horizontal (????/????) and vertical (????/????).
+    @Composable
+    fun EdgeNudge(label: String, idx: Int, modifier: Modifier = Modifier) {
+        val value = when (idx) { 0 -> crop.left; 1 -> crop.top; 2 -> crop.right; else -> crop.bottom }
+        Row(
+            modifier = modifier
+                .clip(StudioShapes.full)
+                .background(scheme.surfaceContainerHigh)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            com.appprint.studio.ui.components.ExpressiveIconButton(
+                onClick = { officialType = null; crop = nudge(crop, idx, -0.005f) },
+                contentDescription = "-",
+                size = 28.dp,
+                containerColor = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
+            ) { Icon(Icons.Filled.Remove, contentDescription = null, modifier = Modifier.size(14.dp)) }
+            Text(
+                ((value * 100f).toInt().toString() + "%"),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.width(36.dp),
+                color = scheme.onSurface,
+            )
+            com.appprint.studio.ui.components.ExpressiveIconButton(
+                onClick = { officialType = null; crop = nudge(crop, idx, 0.005f) },
+                contentDescription = "+",
+                size = 28.dp,
+                containerColor = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
+            ) { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(14.dp)) }
+        }
+    }
+    // Grouped by axis (no scattered buttons): horizontal edges together, vertical together.
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pair.forEach { (label, idx) ->
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                    com.appprint.studio.ui.components.ExpressiveIconButton(
-                        onClick = {
-                            officialType = null
-                            crop = nudge(crop, idx, -0.005f)
-                        },
-                        contentDescription = "-",
-                        size = 28.dp,
-                        containerColor = scheme.secondaryContainer,
-                        contentColor = scheme.onSecondaryContainer,
-                    ) { Icon(Icons.Filled.Remove, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                    val value = when (idx) { 0 -> crop.left; 1 -> crop.top; 2 -> crop.right; else -> crop.bottom }
-                    Text(((value * 100f).toInt().toString() + "%"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(34.dp))
-                    com.appprint.studio.ui.components.ExpressiveIconButton(
-                        onClick = {
-                            officialType = null
-                            crop = nudge(crop, idx, 0.005f)
-                        },
-                        contentDescription = "+",
-                        size = 28.dp,
-                        containerColor = scheme.secondaryContainer,
-                        contentColor = scheme.onSecondaryContainer,
-                    ) { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                }
-            }
+            EdgeNudge(Str.crop_left, 0, Modifier.weight(1f))
+            EdgeNudge(Str.crop_right, 2, Modifier.weight(1f))
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EdgeNudge(Str.crop_top, 1, Modifier.weight(1f))
+            EdgeNudge(Str.crop_bottom, 3, Modifier.weight(1f))
         }
     }
 
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        androidx.compose.material3.OutlinedButton(onClick = {
-            officialType = null
-            val fitted = com.appprint.studio.core.export.PrintGeometry.fitToCard(card.imageWidthPx, card.imageHeightPx, card.widthMm, card.heightMm)
-            viewModel.setManualCrop(card.id, fitted)
-            crop = fitted ?: CropRect.FULL
-        }, modifier = Modifier.weight(1f)) {
-            Text(Str.crop_fit_card, style = MaterialTheme.typography.labelSmall)
-        }
-        androidx.compose.material3.TextButton(onClick = {
-            officialType = null
-            viewModel.resetManualCrop(card.id); crop = CropRect.FULL
-        }, modifier = Modifier.weight(1f)) {
-            Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(Str.crop_reset, style = MaterialTheme.typography.labelSmall)
-        }
-    }
     // Applies ONLY to the selected card (card.id), never to all cards.
     androidx.compose.material3.Button(onClick = {
         if (officialType != null) viewModel.applyCardType(card.id, officialType!!)
@@ -1676,36 +1701,29 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     }
     }
 }
-
-/** Single-canvas +/− morph (never two overlapping glyphs that could clip into a triangle). */
+/** M3 Material +/− glyph morph, unclipped (SizeTransform clip=false) — never a shaved triangle. */
 @Composable
 private fun MorphSign(expanded: Boolean, tint: Color) {
-    val vertical by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (expanded) 0f else 1f,
-        animationSpec = Motion.fast(),
-        label = "morphSignBar",
-    )
-    Canvas(modifier = Modifier.size(18.dp)) {
-        val w = 14.dp.toPx()
-        val h = 2.2.dp.toPx()
-        val r = h / 2f
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(cx - w / 2f, cy - h / 2f),
-            size = Size(w, h),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec()
+    androidx.compose.animation.AnimatedContent(
+        targetState = expanded,
+        transitionSpec = {
+            (androidx.compose.animation.fadeIn(effects) +
+                androidx.compose.animation.scaleIn(initialScale = 0.72f, animationSpec = spatial)) togetherWith
+                (androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                    androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())) using
+                androidx.compose.animation.SizeTransform(clip = false)
+        },
+        contentAlignment = Alignment.Center,
+        label = "typeToggleSign",
+    ) { open ->
+        Icon(
+            imageVector = if (open) Icons.Filled.Remove else Icons.Filled.Add,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(18.dp),
         )
-        val vh = h * vertical
-        if (vh > 0.1f) {
-            drawRoundRect(
-                color = tint,
-                topLeft = Offset(cx - h / 2f, cy - vh / 2f),
-                size = Size(h, vh),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(minOf(r, vh / 2f), minOf(r, vh / 2f)),
-            )
-        }
     }
 }
 
@@ -2265,7 +2283,8 @@ fun GuidePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalEdgeFade()
+                    // Cloudy, transparent soft fade at both physical edges (no color block).
+                    .horizontalEdgeFade(feather = 24.dp)
                     .horizontalWheelScroll(stripScroll)
                     .horizontalScroll(stripScroll)
                     .padding(vertical = 2.dp),

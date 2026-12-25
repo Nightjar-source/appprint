@@ -302,13 +302,13 @@ fun StudioScreen(
                     container = MaterialTheme.colorScheme.primary,
                     content = MaterialTheme.colorScheme.onPrimary,
                     label = Str.delete_page_keep,
-                    onClick = { viewModel.deletePageKeepCards(idx); dialogAnchor = null; onDeletePageIdxChange(null) },
+                    onClick = { viewModel.deletePageKeepCards(idx); dismiss() },
                 )
                 HtmlDialogButton(
                     container = MaterialTheme.colorScheme.tertiary,
                     content = MaterialTheme.colorScheme.onTertiary,
                     label = Str.delete_page_cards,
-                    onClick = { viewModel.deletePageWithCards(idx); dialogAnchor = null; onDeletePageIdxChange(null) },
+                    onClick = { viewModel.deletePageWithCards(idx); dismiss() },
                 )
             }
         }
@@ -328,7 +328,7 @@ fun StudioScreen(
                         container = MaterialTheme.colorScheme.surfaceContainerHighest,
                         content = MaterialTheme.colorScheme.onSurface,
                         label = Str.clear_all_cancel,
-                        onClick = { dialogAnchor = null; onClearAllOpenChange(false) },
+                        onClick = { dismiss() },
                         modifier = Modifier.weight(1f),
                         fontWeight = FontWeight.ExtraBold,
                     )
@@ -336,7 +336,7 @@ fun StudioScreen(
                         container = MaterialTheme.colorScheme.tertiary,
                         content = MaterialTheme.colorScheme.onTertiary,
                         label = Str.clear_all_confirm,
-                        onClick = { viewModel.clearAll(); dialogAnchor = null; onClearAllOpenChange(false) },
+                        onClick = { viewModel.clearAll(); dismiss() },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -520,7 +520,6 @@ private fun SheetPageBar(
                             onClick = { onRequestDelete(page, deleteAnchor) },
                             contentDescription = "حذف الورقة",
                             size = 28.dp,
-                            pressedRadius = 7.dp,
                             containerColor = scheme.errorContainer,
                             contentColor = scheme.onErrorContainer,
                             modifier = Modifier.onGloballyPositioned { deleteAnchor = it.boundsInRoot() },

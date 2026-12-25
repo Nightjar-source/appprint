@@ -301,7 +301,13 @@ internal fun CardOnSheet(
             }
         }
 
-        if (selected) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = selected,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 500f)) +
+                androidx.compose.animation.scaleIn(initialScale = 0.92f, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 500f)),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.spring(dampingRatio = 0.92f, stiffness = 700f)) +
+                androidx.compose.animation.scaleOut(targetScale = 0.92f, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.92f, stiffness = 700f)),
+        ) {
             // A reused composition slot must never inherit card #2's captured centre/angle.
             key(card.id) {
                 // rotate handle — floats 36dp above the card with a 2dp × 8dp stem

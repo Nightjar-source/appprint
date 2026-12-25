@@ -130,7 +130,7 @@ object Str {
     const val crop_success = "تم القص التلقائي للحواف"
     const val cropped_none = "لم نجد حواف زائدة واضحة للقص — بقيت الصورة كما هي"
     const val manual_crop = "قص يدوي دقيق"
-    const val manual_crop_hint = "اسحب الأطراف على المعاينة أو استخدم +/- لتحديد الحدود بدقة"
+    const val manual_crop_hint = "اسحب مقابض الحواف على المعاينة أو استخدم + / − لتحديد الحدود بدقة"
     const val crop_fit_card = "ملاءمة تلقائية حسب حجم البطاقة"
     const val crop_reset = "إعادة الصورة الكاملة"
     const val crop_apply = "تطبيق القص"

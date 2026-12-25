@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -94,7 +95,10 @@ fun ExpressiveIconButton(
     borderWidth: Dp = 1.dp,
     elevation: Dp = 0.dp,
     enabled: Boolean = true,
-    pressedRadius: Dp = size * 0.35f,
+    // M3 standard icon-button touch indicator is a CIRCLE, never a square/wedge. Users reported
+    // the circle→rounded-square morph as «مؤشر اللمس اللحظي مربع / مثلث»; press feedback is now
+    // a circular tonal lift + subtle spring squish on MaterialTheme.motionScheme.
+    pressedRadius: Dp = size / 2f,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -102,13 +106,10 @@ fun ExpressiveIconButton(
     val pressed by interaction.collectIsPressedAsState()
     val morph by animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
-        animationSpec = Motion.fast(),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "expressiveIconButtonMorph",
     )
-    // One guarded progress value drives fill AND hairline in ONE draw pass. Previously
-    // `.clip(shape)` + `.background(..., shape)` + `.border(..., shape)` built three independent
-    // paths; a one-frame disagreement between them (especially on Wasm/Skia) shaved the corner
-    // into a wedge that read as «مثلث / كتلة لونية».
+    // One guarded progress value drives fill AND hairline in ONE draw pass.
     val progress = settlePressProgress(morph)
     val radiusDp = pressedCornerRadius(size.value, pressedRadius.value, progress).dp
     // Captured: inside `semantics { … }` the unqualified name would resolve to the
@@ -119,6 +120,11 @@ fun ExpressiveIconButton(
     Box(
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                val s = 1f - 0.035f * progress
+                scaleX = s
+                scaleY = s
+            }
             .drawWithContent {
                 val w = this.size.width
                 val h = this.size.height

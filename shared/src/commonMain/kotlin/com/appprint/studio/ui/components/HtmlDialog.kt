@@ -35,12 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -80,6 +78,10 @@ fun HtmlDialog(
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
     var dialogBounds by remember { mutableStateOf<Rect?>(null) }
+    // Persist the press-origin anchor so dismiss reverses to the SAME point even if the
+    // caller clears anchor state while the close animation is running.
+    var anchor by remember { mutableStateOf(anchorInRoot) }
+    if (anchorInRoot != null) anchor = anchorInRoot
     val density = LocalDensity.current
     val windowInfo = LocalWindowInfo.current
     val maxDialogH = with(density) {
@@ -91,37 +93,33 @@ fun HtmlDialog(
         if (closing) return
         closing = true
         scope.launch {
-            progress.animateTo(0f, Motion.default())
+            progress.animateTo(0f, MaterialTheme.motionScheme.defaultSpatialSpec())
             onDismiss()
         }
     }
     // Start only after the first layout measurement so the origin never shifts mid-animation.
     LaunchedEffect(dialogBounds != null) {
         if (dialogBounds != null && !closing) {
-            progress.animateTo(1f, Motion.silk())
+            progress.animateTo(1f, MaterialTheme.motionScheme.defaultSpatialSpec())
         }
     }
-    // Trigger rect expressed in the dialog's own coordinates.
-    val startRect = remember(anchorInRoot, dialogBounds) {
+    // Trigger rect expressed in the dialog's own coordinates (persisted anchor).
+    val startRect = remember(anchor, dialogBounds) {
         val d = dialogBounds
-        val a = anchorInRoot
-        if (d == null || d.width <= 0f || d.height <= 0f) {
+        val a = anchor
+        if (d == null || d.width <= 0f || d.height <= 0f || a == null || a.width <= 0f || a.height <= 0f) {
             null
-        } else if (a == null || a.width <= 0f || a.height <= 0f) {
-            // No anchor: bloom upward from a capsule at the bottom centre.
-            Rect(d.width / 2f - 28f, d.height - 28f, d.width / 2f + 28f, d.height)
         } else {
             Rect(
-                (a.left - d.left).coerceIn(0f, d.width),
-                (a.top - d.top).coerceIn(0f, d.height),
-                (a.right - d.left).coerceIn(0f, d.width),
-                (a.bottom - d.top).coerceIn(0f, d.height),
+                (a.left - d.left),
+                (a.top - d.top),
+                (a.right - d.left),
+                (a.bottom - d.top),
             )
         }
     }
     val scrim = remember { MutableInteractionSource() }
     val dialog = remember { MutableInteractionSource() }
-    val finalRadiusPx = with(density) { 28.dp.toPx() }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -137,26 +135,32 @@ fun HtmlDialog(
         Box(
             modifier = Modifier
                 .onGloballyPositioned { dialogBounds = it.boundsInRoot() }
-                // True shared-origin reveal: clip *and* its rounded corners grow from the trigger.
-                .drawWithContent {
+                // TRUE shared-origin spatial morph: at p=0 the dialog sits exactly on the
+                // trigger's rect (scale = trigger/dialog, offset = trigger.topLeft - dialog.topLeft);
+                // at p=1 it is full size at its resting place. Dismiss reverses the SAME path
+                // back to the button/card — never collapsing at the centre of the screen.
+                // Read progress in the draw-phase graphicsLayer lambda (zero recomposition/frame).
+                .graphicsLayer {
                     val p = progress.value.coerceIn(0f, 1f)
-                    val w = size.width
-                    val h = size.height
-                    val s = startRect ?: Rect(w / 2f - 28f, h - 28f, w / 2f + 28f, h)
-                    val left = s.left + (0f - s.left) * p
-                    val top = s.top + (0f - s.top) * p
-                    val right = maxOf(s.right + (w - s.right) * p, left + 1f)
-                    val bottom = maxOf(s.bottom + (h - s.bottom) * p, top + 1f)
-                    val startRadius = minOf(s.width, s.height) / 2f
-                    val radius = (startRadius + (finalRadiusPx - startRadius) * p)
-                        .coerceIn(0f, minOf(right - left, bottom - top) / 2f)
-                    clipPath(
-                        Path().apply {
-                            addRoundRect(RoundRect(left, top, right, bottom, radius, radius))
-                        },
-                    ) {
-                        this@drawWithContent.drawContent()
+                    val r = startRect
+                    if (r != null) {
+                        val w = size.width.coerceAtLeast(1f)
+                        val h = size.height.coerceAtLeast(1f)
+                        val startScaleX = (r.width / w).coerceIn(0.08f, 1f)
+                        val startScaleY = (r.height / h).coerceIn(0.08f, 1f)
+                        scaleX = startScaleX + (1f - startScaleX) * p
+                        scaleY = startScaleY + (1f - startScaleY) * p
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = r.left * (1f - p)
+                        translationY = r.top * (1f - p)
+                    } else {
+                        // No measured anchor: soft center bloom (never a wrong-corner jump).
+                        val s = 0.92f + 0.08f * p
+                        scaleX = s
+                        scaleY = s
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
                     }
+                    alpha = (0.35f + 0.65f * p).coerceIn(0f, 1f)
                 }
                 .widthIn(max = maxWidth)
                 .fillMaxWidth()

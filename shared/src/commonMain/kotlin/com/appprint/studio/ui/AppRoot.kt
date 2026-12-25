@@ -1063,18 +1063,15 @@ private fun FloatingNavPill(
  */
 @Composable
 private fun MorphAddIcon(expanded: Boolean, tint: androidx.compose.ui.graphics.Color) {
-    // ONE glyph morph, not two overlapping icons: the horizontal bar is permanent and the
-    // vertical bar collapses (scaleY 1 -> 0) while the whole glyph rotates 180°. Draw-phase
-    // graphicsLayer only — no AnimatedContent bounds, no clipping, no shaved «مثلث».
+    // Original M3 Material icons restored: the hand-drawn thin bars lost the vertical stroke
+    // on some backends and read as «−» everywhere. SizeTransform(clip=false) keeps the glyph
+    // unclipped mid-rotation so it never shaves into a triangle.
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec()
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = Motion.water(),
+        animationSpec = spatial,
         label = "addMorphRotation",
-    )
-    val verticalBar by animateFloatAsState(
-        targetValue = if (expanded) 0f else 1f,
-        animationSpec = Motion.fast(),
-        label = "addMorphVerticalBar",
     )
     Box(
         modifier = Modifier
@@ -1082,27 +1079,23 @@ private fun MorphAddIcon(expanded: Boolean, tint: androidx.compose.ui.graphics.C
             .graphicsLayer { rotationZ = rotation },
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.foundation.Canvas(modifier = Modifier.size(24.dp)) {
-            val barW = 18.dp.toPx()
-            val barH = 2.8.dp.toPx()
-            val r = barH / 2f
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            drawRoundRect(
-                color = tint,
-                topLeft = androidx.compose.ui.geometry.Offset(cx - barW / 2f, cy - barH / 2f),
-                size = androidx.compose.ui.geometry.Size(barW, barH),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+        AnimatedContent(
+            targetState = expanded,
+            transitionSpec = {
+                (fadeIn(animationSpec = effects) +
+                    scaleIn(initialScale = 0.72f, animationSpec = spatial)) togetherWith
+                    (fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
+                        scaleOut(targetScale = 0.72f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())) using
+                    SizeTransform(clip = false)
+            },
+            label = "addMorphGlyph",
+        ) { open ->
+            Icon(
+                imageVector = if (open) Icons.Filled.Remove else Icons.Filled.Add,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(24.dp),
             )
-            val vh = barH * verticalBar
-            if (vh > 0.1f) {
-                drawRoundRect(
-                    color = tint,
-                    topLeft = androidx.compose.ui.geometry.Offset(cx - barH / 2f, cy - vh / 2f),
-                    size = androidx.compose.ui.geometry.Size(barH, vh),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(minOf(r, vh / 2f), minOf(r, vh / 2f)),
-                )
-            }
         }
     }
 }
