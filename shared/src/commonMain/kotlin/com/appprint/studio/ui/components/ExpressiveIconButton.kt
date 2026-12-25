@@ -120,7 +120,9 @@ fun ExpressiveIconButton(
         modifier = modifier
             .size(size)
             .drawWithContent {
-                val r = radiusDp.toPx().coerceIn(0f, minOf(size.width, size.height) / 2f)
+                val w = this.size.width
+                val h = this.size.height
+                val r = radiusDp.toPx().coerceIn(0f, minOf(w, h) / 2f)
                 val corner = CornerRadius(r, r)
                 drawRoundRect(color = containerColor, cornerRadius = corner)
                 if (ink != null) {
@@ -128,7 +130,7 @@ fun ExpressiveIconButton(
                     drawRoundRect(
                         color = ink,
                         topLeft = Offset(inset, inset),
-                        size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
+                        size = Size((w - inset * 2f).coerceAtLeast(0f), (h - inset * 2f).coerceAtLeast(0f)),
                         cornerRadius = CornerRadius((r - inset).coerceAtLeast(0f), (r - inset).coerceAtLeast(0f)),
                         style = Stroke(width = strokeWidth.toPx()),
                     )

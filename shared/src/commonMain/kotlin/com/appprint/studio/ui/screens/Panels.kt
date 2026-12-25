@@ -162,6 +162,7 @@ import com.appprint.studio.ui.theme.StudioShapes
 import com.appprint.studio.ui.theme.contrastingTextColor
 import com.appprint.studio.ui.theme.ghostRim
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Editing panels — the design's five tabs, ported literally from the HTML.
@@ -813,7 +814,7 @@ fun CardsPanel(
         val target = (layout.first - (viewport - layout.second) / 2f - topGap)
             .coerceIn(0f, panelScroll.maxValue.toFloat().coerceAtLeast(0f))
         if (kotlin.math.abs(panelScroll.value - target) > 2f) {
-            panelScroll.animateScrollTo(kotlin.math.roundToInt(target))
+            panelScroll.animateScrollTo(target.roundToInt())
         }
     }
 

@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -151,10 +152,10 @@ fun HtmlDialog(
                         .coerceIn(0f, minOf(right - left, bottom - top) / 2f)
                     clipPath(
                         Path().apply {
-                            addRoundRect(Rect(left, top, right, bottom), radius, radius)
+                            addRoundRect(RoundRect(left, top, right, bottom, radius, radius))
                         },
                     ) {
-                        drawContent()
+                        this@drawWithContent.drawContent()
                     }
                 }
                 .widthIn(max = maxWidth)
