@@ -284,8 +284,8 @@ fun QuickActionsSheet(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(scheme.surfaceContainer)
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Icon(
@@ -346,8 +346,8 @@ fun QuickActionsSheet(
             }
         }
 
-        // quick actions grid — exactly the design's 2-col rows
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // quick actions grid — exactly the design's 2-col rows, compact for small screens
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (card.imageUri != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuickActionButton(
@@ -435,7 +435,7 @@ private fun QuickActionButton(
             .background(container)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

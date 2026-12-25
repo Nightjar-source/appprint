@@ -1,68 +1,60 @@
 ﻿package com.appprint.studio.ui.theme
 
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.Color
 
 /**
- * Ultra-Fluid Spring engine — design tokens from the approved HTML:
- *   Fast   : cubic-bezier(0.28, 1.38, 0.42, 1)
- *   Default: cubic-bezier(0.20, 1.24, 0.34, 1)
- *   Silk   : cubic-bezier(0.16, 1.12, 0.28, 1)
- *   Effects: cubic-bezier(0.18, 0.00, 0.12, 1.0)
+ * ONE unified Fluid Motion system for every screen (commonMain = Android, Desktop, Wasm/Web).
  *
- * Expressive MotionScheme already covers Material components; these presets are
- * for direct manual animations (droplets, sheets, press feedback).
+ * Inspired by Samsung One UI / M3 Expressive: spatial continuity with critically damped springs
+ * (no ringing, no bounce, no double-size animation), short settle times (~180–320 ms), and one
+ * spring family shared by press feedback, dropdowns, dialogs and section transitions.
+ *
+ * Every preset is finite, interruptible and preserves velocity when retargeted (`Animatable` /
+ * `animate*AsState` semantics, per official Compose animation docs).
  */
 object Motion {
-    /** Damping/stiffness pairs closest to the design's cubic-bezier curves. */
-    fun fast(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.72f, stiffness = 460f)
+    private const val PRESS_DAMPING = 0.90f
+    private const val PRESS_STIFFNESS = 760f
+    private const val FLUID_DAMPING = 0.88f
+    private const val FLUID_STIFFNESS = 560f
+    private const val SILK_DAMPING = 0.92f
+    private const val SILK_STIFFNESS = 420f
+    private const val EFFECT_DAMPING = 0.96f
+    private const val EFFECT_STIFFNESS = 700f
 
-    fun default(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.78f, stiffness = 310f)
+    /** Immediate, tactile press feedback (≈120 ms settle, zero overshoot). */
+    fun fast(): FiniteAnimationSpec<Float> = spring(dampingRatio = PRESS_DAMPING, stiffness = PRESS_STIFFNESS)
 
-    fun silk(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.84f, stiffness = 240f)
+    /** Primary spatial motion: dropdowns, selection, sheet travel (≈220 ms). */
+    fun default(): FiniteAnimationSpec<Float> = spring(dampingRatio = FLUID_DAMPING, stiffness = FLUID_STIFFNESS)
 
-    /** Effects curve — fast attack, soft settle. */
-    fun effects(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.96f, stiffness = 380f)
+    /** Slow, silky container morphs: dialog bounds, section height (≈280 ms). */
+    fun silk(): FiniteAnimationSpec<Float> = spring(dampingRatio = SILK_DAMPING, stiffness = SILK_STIFFNESS)
 
-    /** M3 Expressive spatial spring: playful but controlled (shape/position). */
-    fun expressiveSpatial(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.72f, stiffness = 520f)
+    /** Effects: opacity, tint, scrim — no overshoot, never flashes. */
+    fun effects(): FiniteAnimationSpec<Float> = spring(dampingRatio = EFFECT_DAMPING, stiffness = EFFECT_STIFFNESS)
 
-    /** M3 Expressive effects spring: snappy color/alpha without overshoot. */
-    fun expressiveEffects(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.92f, stiffness = 700f)
+    /** Aliases kept for existing call sites while sharing the same physical curve family. */
+    fun expressiveSpatial(): FiniteAnimationSpec<Float> = default()
+    fun expressiveEffects(): FiniteAnimationSpec<Float> = effects()
 
-    fun fastDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = 0.72f, stiffness = 460f)
+    fun fastDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = PRESS_DAMPING, stiffness = PRESS_STIFFNESS)
+    fun defaultDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = FLUID_DAMPING, stiffness = FLUID_STIFFNESS)
+    fun silkDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = SILK_DAMPING, stiffness = SILK_STIFFNESS)
 
-    fun defaultDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = 0.78f, stiffness = 310f)
+    /** Chrome / panel / chip water spring — fluid, never wobbly. */
+    fun water(): FiniteAnimationSpec<Float> = spring(dampingRatio = FLUID_DAMPING, stiffness = FLUID_STIFFNESS)
+    fun waterDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = FLUID_DAMPING, stiffness = FLUID_STIFFNESS)
+    fun waterColor(): FiniteAnimationSpec<Color> = spring(dampingRatio = EFFECT_DAMPING, stiffness = EFFECT_STIFFNESS)
+    fun waterSize(): FiniteAnimationSpec<IntSize> = spring(dampingRatio = SILK_DAMPING, stiffness = SILK_STIFFNESS)
+    fun waterOffset(): FiniteAnimationSpec<IntOffset> = spring(dampingRatio = FLUID_DAMPING, stiffness = FLUID_STIFFNESS)
 
-    fun silkDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = 0.84f, stiffness = 240f)
-
-    /**
-     * Liquid chrome (panels, chips, toast size) — quick and light with a barely-there
-     * overshoot so it reads as water settling, never as a heavy slab sliding.
-     */
-    fun water(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.84f, stiffness = 760f)
-
-    /** Same water spring for Dp-driven geometry (paper preview shift, insets). */
-    fun waterDp(): FiniteAnimationSpec<Dp> = spring(dampingRatio = 0.84f, stiffness = 760f)
-
-    /** Navigation droplet glide — light and snappy (≈200 ms), not heavy or bouncy. */
-    fun navIndicator(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.74f, stiffness = 900f)
-
-    /** Water spring for colour transitions (icon tints in the pill/rail). */
-    fun waterColor(): FiniteAnimationSpec<androidx.compose.ui.graphics.Color> =
-        spring(dampingRatio = 0.84f, stiffness = 760f)
-
-    /** Water spring for size-driven transitions (toast bubble growing to its text). */
-    fun waterSize(): FiniteAnimationSpec<androidx.compose.ui.unit.IntSize> =
-        spring(dampingRatio = 0.84f, stiffness = 760f)
-
-    /** Same water spring for offset-based transitions (panels sliding from a screen edge). */
-    fun waterOffset(): FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> =
-        spring(dampingRatio = 0.84f, stiffness = 760f)
-
-    /** Quicker offset spring for tab switches inside the settings window. */
-    fun fastOffset(): FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> =
-        spring(dampingRatio = 0.78f, stiffness = 900f)
+    /** Navigation droplet glide — light and snappy (≈200 ms). */
+    fun navIndicator(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.86f, stiffness = 900f)
+    fun fastOffset(): FiniteAnimationSpec<IntOffset> = spring(dampingRatio = FLUID_DAMPING, stiffness = 900f)
 }

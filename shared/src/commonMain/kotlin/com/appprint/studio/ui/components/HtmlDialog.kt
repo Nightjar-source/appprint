@@ -1,7 +1,6 @@
 package com.appprint.studio.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,45 +12,60 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
-import com.appprint.studio.ui.theme.StudioShapes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.appprint.studio.ui.theme.Motion
+import com.appprint.studio.ui.theme.PanelBodyAlpha
+import com.appprint.studio.ui.theme.StudioShapes
 import kotlinx.coroutines.launch
 
 /**
- * Centered modal dialog exactly like the design (`.m3-dialog`):
- * dimmed scrim, surface-high card with outlineVariant border, radius 24,
- * spring entrance (scale 0.86 → 1 + slide up). No bottom-sheet chrome.
+ * ONE shared-origin modal for every popup in the app (quick actions, delete/clear confirmations,
+ * share, import, swap). Fluid Motion contract:
+ *
+ *  - the glass card is revealed through a rounded clip that grows from the exact bounds of the
+ *    triggering button/card ([anchorInRoot]) to the dialog's full bounds, with its corner radius
+ *    morphing from a capsule to the dialog radius; on dismiss the same clip reverses to the
+ *    trigger. Content stays at its final layout size, so text never squishes or jumps;
+ *  - progress lives in an `Animatable` read only inside draw-phase lambdas — zero per-frame
+ *    recomposition, velocity-preserving interruption, and no origin recalculation mid-flight;
+ *  - height adapts to the actual window, so on small screens the dialog stays on screen and only
+ *    scrolls internally when the content genuinely cannot fit;
+ *  - body keeps 10% transparency ([PanelBodyAlpha]) while all ink stays fully opaque.
  */
 @Composable
 fun HtmlDialog(
@@ -62,71 +76,103 @@ fun HtmlDialog(
 ) {
     val scheme = MaterialTheme.colorScheme
     val progress = remember { Animatable(0f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
+    var dialogBounds by remember { mutableStateOf<Rect?>(null) }
+    val density = LocalDensity.current
+    val windowInfo = LocalWindowInfo.current
+    val maxDialogH = with(density) {
+        (windowInfo.containerSize.height - 48.dp.roundToPx()).coerceAtLeast(160).toDp()
+    }
+    val scroll = rememberScrollState()
+
     fun dismiss() {
         if (closing) return
         closing = true
         scope.launch {
-            progress.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 520f))
+            progress.animateTo(0f, Motion.default())
             onDismiss()
         }
     }
-    LaunchedEffect(Unit) {
-        progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f))
+    // Start only after the first layout measurement so the origin never shifts mid-animation.
+    LaunchedEffect(dialogBounds != null) {
+        if (dialogBounds != null && !closing) {
+            progress.animateTo(1f, Motion.silk())
+        }
+    }
+    // Trigger rect expressed in the dialog's own coordinates.
+    val startRect = remember(anchorInRoot, dialogBounds) {
+        val d = dialogBounds
+        val a = anchorInRoot
+        if (d == null || d.width <= 0f || d.height <= 0f) {
+            null
+        } else if (a == null || a.width <= 0f || a.height <= 0f) {
+            // No anchor: bloom upward from a capsule at the bottom centre.
+            Rect(d.width / 2f - 28f, d.height - 28f, d.width / 2f + 28f, d.height)
+        } else {
+            Rect(
+                (a.left - d.left).coerceIn(0f, d.width),
+                (a.top - d.top).coerceIn(0f, d.height),
+                (a.right - d.left).coerceIn(0f, d.width),
+                (a.bottom - d.top).coerceIn(0f, d.height),
+            )
+        }
     }
     val scrim = remember { MutableInteractionSource() }
     val dialog = remember { MutableInteractionSource() }
-    var dialogBounds by remember { mutableStateOf<Rect?>(null) }
-    val origin = remember(anchorInRoot, dialogBounds) {
-        val d = dialogBounds
-        val a = anchorInRoot
-        if (d == null || a == null || d.width <= 0f || d.height <= 0f) {
-            TransformOrigin(0.5f, 1f)
-        } else {
-            val x = ((a.center.x - d.left) / d.width).coerceIn(0f, 1f)
-            val y = ((a.center.y - d.top) / d.height).coerceIn(0f, 1f)
-            TransformOrigin(x, y)
-        }
-    }
-    val startOffset = remember(anchorInRoot, dialogBounds) {
-        val d = dialogBounds
-        val a = anchorInRoot
-        if (d == null || a == null) Offset.Zero else a.center - d.center
-    }
+    val finalRadiusPx = with(density) { 28.dp.toPx() }
     Box(
         modifier = Modifier
             .fillMaxSize()
             // Dialogue content must clear cutouts, status bar and system buttons.
             .safeDrawingPadding()
-            .background(Color.Black.copy(alpha = 0.45f * progress.value))
+            .drawBehind {
+                drawRect(Color.Black.copy(alpha = 0.45f * progress.value.coerceIn(0f, 1f)))
+            }
             .clickable(interactionSource = scrim, indication = null, onClick = ::dismiss)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .onGloballyPositioned { dialogBounds = it.boundsInRoot() }
+                // True shared-origin reveal: clip *and* its rounded corners grow from the trigger.
+                .drawWithContent {
+                    val p = progress.value.coerceIn(0f, 1f)
+                    val w = size.width
+                    val h = size.height
+                    val s = startRect ?: Rect(w / 2f - 28f, h - 28f, w / 2f + 28f, h)
+                    val left = s.left + (0f - s.left) * p
+                    val top = s.top + (0f - s.top) * p
+                    val right = maxOf(s.right + (w - s.right) * p, left + 1f)
+                    val bottom = maxOf(s.bottom + (h - s.bottom) * p, top + 1f)
+                    val startRadius = minOf(s.width, s.height) / 2f
+                    val radius = (startRadius + (finalRadiusPx - startRadius) * p)
+                        .coerceIn(0f, minOf(right - left, bottom - top) / 2f)
+                    clipPath(
+                        Path().apply {
+                            addRoundRect(Rect(left, top, right, bottom), radius, radius)
+                        },
+                    ) {
+                        drawContent()
+                    }
+                }
                 .widthIn(max = maxWidth)
                 .fillMaxWidth()
-                .graphicsLayer {
-                    alpha = progress.value
-                    val s = 0.86f + 0.14f * progress.value
-                    transformOrigin = origin
-                    scaleX = s
-                    scaleY = s
-                    translationX = startOffset.x * (1f - progress.value)
-                    translationY = startOffset.y * (1f - progress.value)
-                }
+                .heightIn(max = maxDialogH)
                 .clip(StudioShapes.dialog)
-                // 10% transparency so popups feel glassy, not solid slabs.
-                .background(scheme.surfaceContainerHigh.copy(alpha = 0.90f))
+                .background(scheme.surfaceContainerHigh.copy(alpha = PanelBodyAlpha))
                 .border(1.dp, scheme.outlineVariant.copy(alpha = 0.80f), StudioShapes.dialog)
-                .clickable(interactionSource = dialog, indication = null) { /* eat taps */ }
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .clickable(interactionSource = dialog, indication = null) { /* eat taps */ },
         ) {
-            content(::dismiss)
+            Column(
+                modifier = Modifier
+                    .verticalScroll(scroll)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                content(::dismiss)
+            }
         }
     }
 }
@@ -140,9 +186,6 @@ fun HtmlDialogHeader(title: String, onDismiss: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            // NO `.clip(StudioShapes.largeIncreased)` here: that 20 dp row clip sat on top of
-            // the header content and shaved the trailing 40 dp circle of the close button into
-            // a wedge — the reported «زر X يظهر تحت الخلفية بشكل مثلث» in the add/save dialogs.
             .padding(vertical = 2.dp),
     ) {
         Text(
@@ -151,11 +194,9 @@ fun HtmlDialogHeader(title: String, onDismiss: () -> Unit) {
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.weight(1f),
         )
-        // M3 Expressive close — liquid shape morph + ripple, always with a tonal body that is
-        // a HIGHER container step than the dialog surface (`surfaceContainerHigh`), so the
-        // button reads as sitting ON the dialog, never «under» it. `zIndex` keeps it painted
-        // above any sibling decoration.
-        com.appprint.studio.ui.components.ExpressiveIconButton(
+        // M3 Expressive close — ONE draw pass for fill + hairline, clamped radius, tonal body
+        // above the dialog surface so it always reads as sitting ON the dialog.
+        ExpressiveIconButton(
             onClick = onDismiss,
             contentDescription = "إغلاق",
             size = 40.dp,

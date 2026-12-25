@@ -1,14 +1,11 @@
 package com.appprint.studio.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -17,9 +14,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -102,28 +102,39 @@ fun ExpressiveIconButton(
     val pressed by interaction.collectIsPressedAsState()
     val morph by animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 600f),
+        animationSpec = Motion.fast(),
         label = "expressiveIconButtonMorph",
     )
-    // One guarded progress value drives clip, fill, ring and border in the same frame.
+    // One guarded progress value drives fill AND hairline in ONE draw pass. Previously
+    // `.clip(shape)` + `.background(..., shape)` + `.border(..., shape)` built three independent
+    // paths; a one-frame disagreement between them (especially on Wasm/Skia) shaved the corner
+    // into a wedge that read as «مثلث / كتلة لونية».
     val progress = settlePressProgress(morph)
     val radiusDp = pressedCornerRadius(size.value, pressedRadius.value, progress).dp
-    val shape: Shape = RoundedCornerShape(radiusDp)
     // Captured: inside `semantics { … }` the unqualified name would resolve to the
     // receiver's own `contentDescription` property instead of this parameter.
     val description = contentDescription
+    val strokeWidth = borderWidth
+    val ink = borderColor
     Box(
         modifier = modifier
             .size(size)
-            .clip(shape)
-            .background(containerColor, shape)
-            .then(
-                if (borderColor != null) {
-                    Modifier.border(borderWidth, borderColor, shape)
-                } else {
-                    Modifier
-                },
-            )
+            .drawWithContent {
+                val r = radiusDp.toPx().coerceIn(0f, minOf(size.width, size.height) / 2f)
+                val corner = CornerRadius(r, r)
+                drawRoundRect(color = containerColor, cornerRadius = corner)
+                if (ink != null) {
+                    val inset = strokeWidth.toPx() / 2f
+                    drawRoundRect(
+                        color = ink,
+                        topLeft = Offset(inset, inset),
+                        size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius((r - inset).coerceAtLeast(0f), (r - inset).coerceAtLeast(0f)),
+                        style = Stroke(width = strokeWidth.toPx()),
+                    )
+                }
+                drawContent()
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(color = contentColor.copy(alpha = 0.30f)),

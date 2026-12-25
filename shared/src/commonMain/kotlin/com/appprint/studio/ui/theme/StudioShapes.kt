@@ -90,8 +90,8 @@ fun Modifier.pressMorphSurface(
         label = "pressMorphSurfaceRadius",
     )
     val squish by animateFloatAsState(
-        targetValue = if (pressed) 0.90f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 620f),
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = Motion.fast(),
         label = "pressMorphSurfaceSquish",
     )
     val shape = RoundedCornerShape(radius)
@@ -125,8 +125,8 @@ fun Modifier.pressMorph(interaction: InteractionSource): Modifier {
     )
     // Cheesy, juicy squish: low damping gives the M3 Expressive overshoot/settle feel.
     val squish by animateFloatAsState(
-        targetValue = if (pressed) 0.90f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 620f),
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = Motion.fast(),
         label = "pressSquish",
     )
     return this

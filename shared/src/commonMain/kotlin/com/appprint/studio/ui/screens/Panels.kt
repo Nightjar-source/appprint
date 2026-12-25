@@ -118,6 +118,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -179,6 +181,8 @@ private fun PanelScaffold(
     viewModel: TabatiViewModel,
     trailing: @Composable (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+    /** Hoisted so a caller can smoothly animate to a stable card ID inside the panel. */
+    panelScroll: androidx.compose.foundation.ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -307,19 +311,19 @@ private fun PanelScaffold(
                 .height(1.dp)
                 .background(scheme.outlineVariant.copy(alpha = 0.22f)),
         )
-        val panelScroll = rememberScrollState()
+        val scroll = panelScroll ?: rememberScrollState()
         Column(
             modifier = Modifier
                 .heightIn(max = (maxPanelH - 96.dp).coerceAtLeast(120.dp))
                 .fillMaxWidth()
                 .clip(inner)
-                .verticalScroll(panelScroll)
+                .verticalScroll(scroll)
                 // Scrollbar and fog span the full window width (edge to edge); the content
                 // itself keeps its 14dp inset via the inner column below.
-                .overlayVerticalScrollbar(panelScroll)
+                .overlayVerticalScrollbar(scroll)
                 // Bottom-only veil: the top of this viewport is the guide chip strip, and a
                 // rectangular top fog painted above it was the «مربعة» square over the first name.
-                .fogEdges(state = panelScroll, color = scheme.surfaceContainerLow.copy(alpha = 0.06f), top = false)
+                .fogEdges(state = scroll, color = scheme.surfaceContainerLow.copy(alpha = 0.06f), top = false)
                 .ghostRim(34.dp),
         ) {
             val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -787,16 +791,33 @@ fun CardsPanel(
     var pendingType by remember { mutableStateOf(CardType.NATIONAL) }
     var filterType by rememberSaveable { mutableStateOf<CardType?>(null) }
     val currentType = selected?.type ?: pendingType
-    // Keep selected card visible when coming from quick actions (edit size / scroll).
-    LaunchedEffect(selected?.id, selected?.type) {
-        val sel = selected
-        if (sel != null && filterType != null && sel.type != filterType) {
-            filterType = null
+    // A filter that hides the selected card must NOT hide the «تعديل القياس» scroll target.
+    // Clear synchronously in composition (not one frame later in LaunchedEffect), so the first
+    // composition already lays out the target row.
+    val hidesSelected = selected != null && filterType != null && selected.type != filterType
+    val activeFilter = if (hidesSelected) null else filterType
+    LaunchedEffect(hidesSelected) {
+        if (hidesSelected) filterType = null
+    }
+    val panelScroll = rememberScrollState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var rowLayouts by remember { mutableStateOf(mapOf<Long, Pair<Float, Float>>()) }
+    val targetId = state.selectedCardId
+    LaunchedEffect(targetId, activeFilter, rowLayouts) {
+        val id = targetId ?: return@LaunchedEffect
+        val layout = rowLayouts[id] ?: return@LaunchedEffect
+        val viewport = panelScroll.viewportSize
+        if (viewport <= 0) return@LaunchedEffect
+        // Centre the stable card ID in the scroll viewport with a fluid, interruptible scroll.
+        val topGap = with(density) { 10.dp.toPx() }
+        val target = (layout.first - (viewport - layout.second) / 2f - topGap)
+            .coerceIn(0f, panelScroll.maxValue.toFloat().coerceAtLeast(0f))
+        if (kotlin.math.abs(panelScroll.value - target) > 2f) {
+            panelScroll.animateScrollTo(kotlin.math.roundToInt(target))
         }
     }
-    val activeFilter = filterType
 
-    PanelScaffold(title = Str.section_cards, state = state, viewModel = viewModel) {
+    PanelScaffold(title = Str.section_cards, state = state, viewModel = viewModel, panelScroll = panelScroll) {
         val typeHeaderInteraction = remember { MutableInteractionSource() }
         val typeHeaderPressed by typeHeaderInteraction.collectIsPressedAsState()
         val headerShape = RoundedCornerShape(if (typeHeaderPressed) 14.dp else 18.dp)
@@ -818,48 +839,17 @@ fun CardsPanel(
                 color = com.appprint.studio.ui.theme.glassInk(),
                 modifier = Modifier.weight(1f),
             )
-            // M3 expressive toggle: centered + / − in a light container.
-            // ONE animated radius drives clip + background + border in the same frame, so the
-            // pressed morph is a valid rounded rect on every backend (never a wedge/triangle).
-            val toggleMorph by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (typeHeaderPressed) 1f else 0f,
-                animationSpec = Motion.water(),
-                label = "typeToggleMorph",
-            )
-            val toggleShape = RoundedCornerShape((16f - 6f * toggleMorph).dp)
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(toggleShape)
-                    .background(scheme.secondaryContainer.copy(alpha = 0.96f), toggleShape)
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), toggleShape),
-                contentAlignment = Alignment.Center,
+            // Unified ExpressiveIconButton: ONE draw pass for fill + hairline + clamped radius,
+            // and ONE canvas glyph morph (+/−) — no double-icon clipping, no wedge/triangle.
+            com.appprint.studio.ui.components.ExpressiveIconButton(
+                onClick = { onTypeExpandedChange(!typeExpanded) },
+                contentDescription = if (typeExpanded) "طي القائمة" else "توسيع القائمة",
+                size = 32.dp,
+                containerColor = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
+                borderColor = scheme.outlineVariant.copy(alpha = 0.35f),
             ) {
-                androidx.compose.animation.AnimatedContent(
-                    targetState = typeExpanded,
-                    transitionSpec = {
-                        (androidx.compose.animation.fadeIn(Motion.effects()) +
-                            androidx.compose.animation.scaleIn(initialScale = 0.72f, animationSpec = Motion.water())) togetherWith
-                            (androidx.compose.animation.fadeOut(Motion.fast()) +
-                                androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = Motion.fast())) using
-                            // clip=false: the default SizeTransform clips the +/− glyph to the
-                            // animating bounds mid-swap — the shaved glyph read as a «مثلث».
-                            androidx.compose.animation.SizeTransform(clip = false) { _, _ -> Motion.waterSize() }
-                    },
-                    contentAlignment = Alignment.Center,
-                    label = "typeToggleSign",
-                ) { expanded ->
-                    Text(
-                        text = if (expanded) "−" else "+",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.onSecondaryContainer,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        // fillMaxWidth + center: the glyph advance can never look off-center.
-                        modifier = Modifier.fillMaxWidth(),
-                        lineHeight = 20.sp,
-                    )
-                }
+                MorphSign(expanded = typeExpanded, tint = scheme.onSecondaryContainer)
             }
         }
         androidx.compose.animation.AnimatedVisibility(
@@ -1036,6 +1026,12 @@ fun CardsPanel(
                     viewModel = viewModel,
                     onReplaceImage = onReplaceImage,
                     onRequestSwap = onRequestSwap,
+                    onRowMeasured = { id, y, h ->
+                        val old = rowLayouts[id]
+                        if (old == null || kotlin.math.abs(old.first - y) > 1f || kotlin.math.abs(old.second - h) > 1f) {
+                            rowLayouts = rowLayouts + (id to (y to h))
+                        }
+                    },
                 )
             }
         }
@@ -1052,28 +1048,23 @@ private fun CardEditorRow(
     viewModel: TabatiViewModel,
     onReplaceImage: (Long) -> Unit,
     onRequestSwap: (Long) -> Unit,
+    onRowMeasured: (Long, Float, Float) -> Unit = { _, _, _ -> },
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
-    val bringIntoView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val totalDeg = SheetArranger.totalRotation(card).toInt()
     val angleSliderState = rememberSliderState(
         value = totalDeg.toFloat(),
         trackRange = 0f..360f,
     )
     angleSliderState.value = totalDeg.toFloat()
-    LaunchedEffect(selected, card.id, state.section) {
-        if (selected) {
-            // Wait for section-switch/layout to settle, then bring the selected card into view.
-            kotlinx.coroutines.delay(140)
-            runCatching { bringIntoView.bringIntoView() }
-        }
-    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .bringIntoViewRequester(bringIntoView)
+            // Position relative to the scroll content (stable while scrolling), so CardsPanel
+            // can animateScrollTo this exact stable card ID without guessing an index.
+            .onGloballyPositioned { onRowMeasured(card.id, it.positionInParent().y, it.size.height.toFloat()) }
             .clip(StudioShapes.large)
             .background(if (selected) scheme.surfaceContainerHighest else scheme.surfaceContainer)
             .border(1.5.dp, if (selected) scheme.primary else scheme.outlineVariant, StudioShapes.large)
@@ -1417,29 +1408,64 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     var cropZoom by remember(card.id) { mutableStateOf(1f) }
     var cropPan by remember(card.id) { mutableStateOf(Offset.Zero) }
     val ratio = if (bitmap != null && bitmap.height > 0) bitmap.width.toFloat() / bitmap.height else (card.widthMm / card.heightMm).coerceIn(0.4f, 2.5f)
+    val safeRatio = ratio.coerceIn(0.4f, 2.5f)
     val density = LocalDensity.current
-    val bringIntoView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    LaunchedEffect(card.id) {
-        kotlinx.coroutines.delay(120)
-        runCatching { bringIntoView.bringIntoView() }
+    // Official sizes come ONLY from the app's CardType guide — never invented dimensions.
+    var officialType by remember(card.id) { mutableStateOf<CardType?>(null) }
+    fun aspectLockedCrop(type: CardType): CropRect {
+        val target = (type.widthMm / type.heightMm).coerceIn(0.4f, 2.5f)
+        val k = (target / safeRatio).coerceIn(0.2f, 5f) // normalized width / height
+        val cw = if (k >= 1f) 1f else k
+        val ch = if (k >= 1f) 1f / k else 1f
+        return CropRect((1f - cw) / 2f, (1f - ch) / 2f, (1f + cw) / 2f, (1f + ch) / 2f).normalized()
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .bringIntoViewRequester(bringIntoView),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
     PanelSectionHeader(Str.manual_crop)
     Text(Str.manual_crop_hint, style = MaterialTheme.typography.bodySmall, color = com.appprint.studio.ui.theme.glassInkMuted())
-    BoxWithConstraints(
+    // Official-size chips (existing guide types) — one tap locks the crop to the official ratio.
+    Row(
         modifier = Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        CardType.PRINTABLE.forEach { type ->
+            val active = officialType == type
+            val chipInteraction = remember(type) { MutableInteractionSource() }
+            Text(
+                "${type.shortAr} ${type.widthMm}×${type.heightMm}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (active) scheme.onPrimary else scheme.onSurface,
+                modifier = Modifier
+                    .clip(StudioShapes.full)
+                    .background(if (active) scheme.primary else scheme.surfaceContainerHigh)
+                    .pressScale(chipInteraction)
+                    .clickable(interactionSource = chipInteraction, indication = null) {
+                        officialType = type
+                        crop = aspectLockedCrop(type)
+                        cropZoom = 1f
+                        cropPan = Offset.Zero
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+    BoxWithConstraints(
+        modifier = Modifier
+            .align(Alignment.CenterHorizontally)
             .clip(StudioShapes.large)
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.30f), StudioShapes.large),
     ) {
-        val w = maxWidth
-        val h = w / ratio.coerceIn(0.4f, 2.5f)
+        // Keep the preview compact (<= 240 dp tall, <= 320 dp wide) so the whole crop editor
+        // fits on small screens without requiring a scroll, while preserving the exact image
+        // aspect ratio so crop-edge drag math stays 1:1 with the finger.
+        val w = minOf(maxWidth, (240.dp * safeRatio).coerceIn(140.dp, 320.dp))
+        val h = w / safeRatio
         val wPx = with(density) { w.toPx() }.coerceAtLeast(1f)
         val hPx = with(density) { h.toPx() }.coerceAtLeast(1f)
         // Zoom clamp: the zoomed content must keep covering the whole preview box.
@@ -1550,7 +1576,7 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
                             cropZoom = next
                             cropPan = if (next <= 1.01f) Offset.Zero else Offset(cropPan.x.coerceIn(-maxPanX, maxPanX), cropPan.y.coerceIn(-maxPanY, maxPanY))
                         },
-                        contentDescription = "????? ????????",
+                        contentDescription = "تصغير المعاينة",
                         size = 28.dp,
                         containerColor = scheme.secondaryContainer,
                         contentColor = scheme.onSecondaryContainer,
@@ -1558,14 +1584,14 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
                     Text("${(cropZoom * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp), color = scheme.onSurface)
                     com.appprint.studio.ui.components.ExpressiveIconButton(
                         onClick = { cropZoom = (cropZoom + 0.25f).coerceIn(1f, 4f) },
-                        contentDescription = "????? ????????",
+                        contentDescription = "تصغير المعاينة",
                         size = 28.dp,
                         containerColor = scheme.secondaryContainer,
                         contentColor = scheme.onSecondaryContainer,
                     ) { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(14.dp)) }
                     if (cropZoom > 1.01f) {
                         androidx.compose.material3.TextButton(onClick = { cropZoom = 1f; cropPan = Offset.Zero }) {
-                            Text("?????", style = MaterialTheme.typography.labelSmall)
+                            Text("إعادة", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -1574,60 +1600,111 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     }
     if (cropZoom > 1.01f) {
         Text(
-            "???? ?????? ?????? ????????. ??? ??????? ??? 100% ?????? ???? ????.",
+            "اسحب الصورة لتحريك المعاينة. أعد التكبير إلى 100% لتحريك حواف القص.",
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
         )
     }
 
-    // Precise numeric fallback +/- controls (no dragging required).
+    // Precise numeric fallback +/- controls in a compact 2×2 grid (fits without scrolling).
     listOf(
-        Str.crop_left to 0, Str.crop_top to 1, Str.crop_right to 2, Str.crop_bottom to 3,
-    ).forEach { (label, idx) ->
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-            val value = when (idx) { 0 -> crop.left; 1 -> crop.top; 2 -> crop.right; else -> crop.bottom }
-            com.appprint.studio.ui.components.ExpressiveIconButton(
-                onClick = { crop = nudge(crop, idx, -0.005f) },
-                contentDescription = "-",
-                size = 32.dp,
-                containerColor = scheme.secondaryContainer,
-                contentColor = scheme.onSecondaryContainer,
-            ) {
-                Icon(Icons.Filled.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
-            }
-            Text(((value * 100f).toInt().toString() + "%"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(44.dp))
-            com.appprint.studio.ui.components.ExpressiveIconButton(
-                onClick = { crop = nudge(crop, idx, 0.005f) },
-                contentDescription = "+",
-                size = 32.dp,
-                containerColor = scheme.secondaryContainer,
-                contentColor = scheme.onSecondaryContainer,
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+        listOf(Str.crop_left to 0, Str.crop_top to 1),
+        listOf(Str.crop_right to 2, Str.crop_bottom to 3),
+    ).forEach { pair ->
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pair.forEach { (label, idx) ->
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                    com.appprint.studio.ui.components.ExpressiveIconButton(
+                        onClick = {
+                            officialType = null
+                            crop = nudge(crop, idx, -0.005f)
+                        },
+                        contentDescription = "-",
+                        size = 28.dp,
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    ) { Icon(Icons.Filled.Remove, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                    val value = when (idx) { 0 -> crop.left; 1 -> crop.top; 2 -> crop.right; else -> crop.bottom }
+                    Text(((value * 100f).toInt().toString() + "%"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(34.dp))
+                    com.appprint.studio.ui.components.ExpressiveIconButton(
+                        onClick = {
+                            officialType = null
+                            crop = nudge(crop, idx, 0.005f)
+                        },
+                        contentDescription = "+",
+                        size = 28.dp,
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    ) { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                }
             }
         }
     }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         androidx.compose.material3.OutlinedButton(onClick = {
+            officialType = null
             val fitted = com.appprint.studio.core.export.PrintGeometry.fitToCard(card.imageWidthPx, card.imageHeightPx, card.widthMm, card.heightMm)
             viewModel.setManualCrop(card.id, fitted)
             crop = fitted ?: CropRect.FULL
         }, modifier = Modifier.weight(1f)) {
             Text(Str.crop_fit_card, style = MaterialTheme.typography.labelSmall)
         }
-        androidx.compose.material3.TextButton(onClick = { viewModel.resetManualCrop(card.id); crop = CropRect.FULL }, modifier = Modifier.weight(1f)) {
+        androidx.compose.material3.TextButton(onClick = {
+            officialType = null
+            viewModel.resetManualCrop(card.id); crop = CropRect.FULL
+        }, modifier = Modifier.weight(1f)) {
             Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text(Str.crop_reset, style = MaterialTheme.typography.labelSmall)
         }
     }
-    androidx.compose.material3.Button(onClick = { viewModel.setManualCrop(card.id, crop) }, modifier = Modifier.fillMaxWidth()) {
+    // Applies ONLY to the selected card (card.id), never to all cards.
+    androidx.compose.material3.Button(onClick = {
+        if (officialType != null) viewModel.applyCardType(card.id, officialType!!)
+        viewModel.setManualCrop(card.id, crop)
+    }, modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Filled.Crop, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(Str.crop_apply, fontWeight = FontWeight.ExtraBold)
+        Text(Str.apply_on_selected, fontWeight = FontWeight.ExtraBold)
     }
+    }
+}
+
+/** Single-canvas +/− morph (never two overlapping glyphs that could clip into a triangle). */
+@Composable
+private fun MorphSign(expanded: Boolean, tint: Color) {
+    val vertical by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (expanded) 0f else 1f,
+        animationSpec = Motion.fast(),
+        label = "morphSignBar",
+    )
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val w = 14.dp.toPx()
+        val h = 2.2.dp.toPx()
+        val r = h / 2f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(cx - w / 2f, cy - h / 2f),
+            size = Size(w, h),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+        )
+        val vh = h * vertical
+        if (vh > 0.1f) {
+            drawRoundRect(
+                color = tint,
+                topLeft = Offset(cx - h / 2f, cy - vh / 2f),
+                size = Size(h, vh),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(minOf(r, vh / 2f), minOf(r, vh / 2f)),
+            )
+        }
     }
 }
 
@@ -1686,11 +1763,9 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         androidx.compose.animation.AnimatedVisibility(
             visible = state.pendingBulkPatch != null,
             enter = androidx.compose.animation.expandVertically(animationSpec = Motion.waterSize(), expandFrom = Alignment.Top) +
-                androidx.compose.animation.fadeIn(Motion.effects()) +
-                androidx.compose.animation.scaleIn(initialScale = 0.96f, animationSpec = Motion.water()),
+                androidx.compose.animation.fadeIn(Motion.effects()),
             exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize(), shrinkTowards = Alignment.Top) +
-                androidx.compose.animation.fadeOut(Motion.fast()) +
-                androidx.compose.animation.scaleOut(targetScale = 0.96f, animationSpec = Motion.fast()),
+                androidx.compose.animation.fadeOut(Motion.effects()),
         ) {
             Row(
                 modifier = Modifier
@@ -1811,7 +1886,7 @@ fun EnhancePanel(state: TabatiUiState, viewModel: TabatiViewModel) {
         androidx.compose.animation.AnimatedVisibility(
             visible = manualCropOpen,
             enter = androidx.compose.animation.expandVertically(animationSpec = Motion.waterSize(), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(Motion.effects()),
-            exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize(), shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(Motion.fast()),
+            exit = androidx.compose.animation.shrinkVertically(animationSpec = Motion.waterSize(), shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(Motion.effects()),
         ) {
             ManualCropEditor(selected, viewModel)
         }

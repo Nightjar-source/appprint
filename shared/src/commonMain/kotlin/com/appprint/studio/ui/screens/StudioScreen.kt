@@ -199,10 +199,8 @@ fun StudioScreen(
                 // No fadeIn: the glass body must be at full opacity from the first frame, so a
                 // settings window can never be seen «without a background». Slide + soft scale
                 // alone read as a sheet of water arriving from the screen edge.
-                slideInHorizontally(animationSpec = Motion.waterOffset(), initialOffsetX = { if (rtl) -(it + 24) else it + 24 }) +
-                    scaleIn(initialScale = 0.95f, animationSpec = Motion.water()),
-            exit = slideOutHorizontally(animationSpec = Motion.waterOffset(), targetOffsetX = { if (rtl) -(it + 24) else it + 24 }) +
-                scaleOut(targetScale = 0.95f, animationSpec = Motion.water()),
+                slideInHorizontally(animationSpec = Motion.waterOffset(), initialOffsetX = { if (rtl) -(it + 24) else it + 24 }),
+            exit = slideOutHorizontally(animationSpec = Motion.waterOffset(), targetOffsetX = { if (rtl) -(it + 24) else it + 24 }),
             modifier = Modifier
                 // Docked at the bottom edge of large screens like an M3 Expressive
                 // floating panel, sized by its content instead of filling the height.
@@ -233,10 +231,8 @@ fun StudioScreen(
             visible = !showRail && state.section != StudioSection.SHEET,
             // Phones: the drawer rises from the bottom edge with the same liquid spring.
             // No fade — the frosted body stays opaque the whole way (never «background-less»).
-            enter = slideInVertically(animationSpec = Motion.waterOffset(), initialOffsetY = { it }) +
-                scaleIn(initialScale = 0.94f, animationSpec = Motion.water()),
-            exit = slideOutVertically(animationSpec = Motion.waterOffset(), targetOffsetY = { it }) +
-                scaleOut(targetScale = 0.94f, animationSpec = Motion.water()),
+            enter = slideInVertically(animationSpec = Motion.waterOffset(), initialOffsetY = { it }),
+            exit = slideOutVertically(animationSpec = Motion.waterOffset(), targetOffsetY = { it }),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             SurfaceDrawer(
@@ -384,11 +380,12 @@ private fun SectionHost(
                     //    left the glass frame completely empty for a few frames on section switches,
                     //    which read as «الخلفية تختفي بعد ظهورها».
                     val sign = if (forward != rtl) 1 else -1
-                    (fadeIn(initialAlpha = 0.72f, animationSpec = Motion.effects()) +
-                        slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 4 } +
-                        scaleIn(initialScale = 0.96f, animationSpec = Motion.water())) togetherWith
+                    // One spatial slide + a gentle opacity settle (no scale, no clip): two springs
+                    // fighting on scale/size read as a janky double-size animation.
+                    (fadeIn(initialAlpha = 0.85f, animationSpec = Motion.effects()) +
+                        slideInHorizontally(animationSpec = Motion.waterOffset()) { sign * it / 4 }) togetherWith
                         ExitTransition.None using
-                        SizeTransform(clip = true) { _, _ -> Motion.waterSize() }
+                        SizeTransform(clip = false) { _, _ -> Motion.waterSize() }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.TopStart,

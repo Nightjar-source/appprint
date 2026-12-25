@@ -473,7 +473,7 @@ class TabatiViewModel : ViewModel() {
     }
     fun dismissLongPressSheet() = _state.update { it.copy(longPressSheetCardId = null) }
 
-    /** Quick action ??? ?????: open the enhance panel with the manual crop editor expanded. */
+    /** Quick action precise crop: open the enhance panel with the manual crop editor expanded. */
     fun requestManualCrop() = _state.update { it.copy(openManualCropRequest = true) }
     fun consumeManualCropRequest() = _state.update { it.copy(openManualCropRequest = false) }
     fun toggleCompareBefore() = _state.update { it.copy(compareBefore = !it.compareBefore) }
