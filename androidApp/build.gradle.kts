@@ -1,4 +1,4 @@
-﻿// Android application — thin launcher over :shared (KMP + Compose Multiplatform).
+// Android application — thin launcher over :shared (KMP + Compose Multiplatform).
 // No org.jetbrains.kotlin.android plugin: AGP 9+ ships built-in Kotlin.
 import java.io.FileInputStream
 import java.util.Properties
@@ -22,8 +22,8 @@ android {
         applicationId = "com.appprint.studio"
         minSdk = 26
         targetSdk = 37
-        versionCode = 185
-        versionName = "2.1.158"
+        versionCode = 186
+        versionName = "2.1.159"
         resourceConfigurations += listOf("ar", "en")
     }
 

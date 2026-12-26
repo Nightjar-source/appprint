@@ -88,19 +88,20 @@ fun HtmlDialog(
         (windowInfo.containerSize.height - 48.dp.roundToPx()).coerceAtLeast(160).toDp()
     }
     val scroll = rememberScrollState()
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
 
     fun dismiss() {
         if (closing) return
         closing = true
         scope.launch {
-            progress.animateTo(0f, MaterialTheme.motionScheme.defaultSpatialSpec())
+            progress.animateTo(0f, spatialSpec)
             onDismiss()
         }
     }
     // Start only after the first layout measurement so the origin never shifts mid-animation.
     LaunchedEffect(dialogBounds != null) {
         if (dialogBounds != null && !closing) {
-            progress.animateTo(1f, MaterialTheme.motionScheme.defaultSpatialSpec())
+            progress.animateTo(1f, spatialSpec)
         }
     }
     // Trigger rect expressed in the dialog's own coordinates (persisted anchor).
