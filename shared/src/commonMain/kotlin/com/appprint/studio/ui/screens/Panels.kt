@@ -1416,6 +1416,8 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     // maps pointer positions through this transform, so edges stay 1:1 with the finger.
     var cropZoom by remember(card.id) { mutableStateOf(1f) }
     var cropPan by remember(card.id) { mutableStateOf(Offset.Zero) }
+    var previewW by remember(card.id) { mutableStateOf(1f) }
+    var previewH by remember(card.id) { mutableStateOf(1f) }
     val ratio = if (bitmap != null && bitmap.height > 0) bitmap.width.toFloat() / bitmap.height else (card.widthMm / card.heightMm).coerceIn(0.4f, 2.5f)
     val safeRatio = ratio.coerceIn(0.4f, 2.5f)
     val density = LocalDensity.current
@@ -1481,7 +1483,8 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
         val w = minOf(maxWidth, (240.dp * safeRatio).coerceIn(140.dp, 320.dp))
         val h = w / safeRatio
         val wPx = with(density) { w.toPx() }.coerceAtLeast(1f)
-        val hPx = with(density) { h.toPx() }.coerceAtLeast(1f)
+        val hPx = with(density) { h.toPx() }
+        LaunchedEffect(wPx, hPx) { previewW = wPx; previewH = hPx }
         // Zoom clamp: the zoomed content must keep covering the whole preview box.
         Box(
             modifier = Modifier
@@ -1602,8 +1605,8 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
                 com.appprint.studio.ui.components.ExpressiveIconButton(
                     onClick = {
                         val next = (cropZoom - 0.25f).coerceIn(1f, 4f)
-                        val maxPanX = ((next - 1f) / 2f) * wPx
-                        val maxPanY = ((next - 1f) / 2f) * hPx
+                        val maxPanX = ((next - 1f) / 2f) * previewW
+                        val maxPanY = ((next - 1f) / 2f) * previewH
                         cropZoom = next
                         cropPan = if (next <= 1.01f) Offset.Zero else Offset(cropPan.x.coerceIn(-maxPanX, maxPanX), cropPan.y.coerceIn(-maxPanY, maxPanY))
                     },
@@ -1704,15 +1707,17 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
 /** M3 Material +/− glyph morph, unclipped (SizeTransform clip=false) — never a shaved triangle. */
 @Composable
 private fun MorphSign(expanded: Boolean, tint: Color) {
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec()
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec()
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     androidx.compose.animation.AnimatedContent(
         targetState = expanded,
         transitionSpec = {
             (androidx.compose.animation.fadeIn(effects) +
                 androidx.compose.animation.scaleIn(initialScale = 0.72f, animationSpec = spatial)) togetherWith
-                (androidx.compose.animation.fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                    androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())) using
+                (androidx.compose.animation.fadeOut(fastEffects) +
+                    androidx.compose.animation.scaleOut(targetScale = 0.72f, animationSpec = fastSpatial)) using
                 androidx.compose.animation.SizeTransform(clip = false)
         },
         contentAlignment = Alignment.Center,

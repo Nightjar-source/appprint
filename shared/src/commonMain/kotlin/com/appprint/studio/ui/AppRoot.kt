@@ -1066,8 +1066,10 @@ private fun MorphAddIcon(expanded: Boolean, tint: androidx.compose.ui.graphics.C
     // Original M3 Material icons restored: the hand-drawn thin bars lost the vertical stroke
     // on some backends and read as «−» everywhere. SizeTransform(clip=false) keeps the glyph
     // unclipped mid-rotation so it never shaves into a triangle.
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec()
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec()
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = spatial,
@@ -1084,8 +1086,8 @@ private fun MorphAddIcon(expanded: Boolean, tint: androidx.compose.ui.graphics.C
             transitionSpec = {
                 (fadeIn(animationSpec = effects) +
                     scaleIn(initialScale = 0.72f, animationSpec = spatial)) togetherWith
-                    (fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()) +
-                        scaleOut(targetScale = 0.72f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())) using
+                    (fadeOut(animationSpec = fastEffects) +
+                        scaleOut(targetScale = 0.72f, animationSpec = fastSpatial)) using
                     SizeTransform(clip = false)
             },
             label = "addMorphGlyph",
