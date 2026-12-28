@@ -1,4 +1,4 @@
-﻿@file:OptIn(
+@file:OptIn(
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
 )
@@ -1422,7 +1422,7 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
     val safeRatio = ratio.coerceIn(0.4f, 2.5f)
     val density = LocalDensity.current
     // Official sizes come ONLY from the app's CardType guide — never invented dimensions.
-    var officialType by remember(card.id) { mutableStateOf<CardType?>(null) }
+    var officialType by remember(card.id) { mutableStateOf<CardType?>(card.type) }
     fun aspectLockedCrop(type: CardType): CropRect {
         val target = (type.widthMm / type.heightMm).coerceIn(0.4f, 2.5f)
         val k = (target / safeRatio).coerceIn(0.2f, 5f) // normalized width / height
@@ -1447,8 +1447,12 @@ private fun ManualCropEditor(card: CardItem, viewModel: TabatiViewModel) {
         modifier = Modifier
             .fillMaxWidth()
             .horizontalEdgeFade(feather = 16.dp)
-            .horizontalScroll(officialScroll),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),    ) {
+            .horizontalWheelScroll(officialScroll)
+            .horizontalScroll(officialScroll)
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         CardType.PRINTABLE.forEach { type ->
             val active = officialType == type
             val chipInteraction = remember(type) { MutableInteractionSource() }

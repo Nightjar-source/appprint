@@ -161,7 +161,7 @@ fun HtmlDialog(
                         scaleY = s
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                     }
-                    alpha = (0.35f + 0.65f * p).coerceIn(0f, 1f)
+                    alpha = p.coerceIn(0f, 1f)
                 }
                 .widthIn(max = maxWidth)
                 .fillMaxWidth()

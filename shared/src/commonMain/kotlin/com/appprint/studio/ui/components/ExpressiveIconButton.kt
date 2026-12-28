@@ -2,6 +2,7 @@ package com.appprint.studio.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -144,9 +146,10 @@ fun ExpressiveIconButton(
                 }
                 drawContent()
             }
+            .clip(CircleShape)
             .clickable(
                 interactionSource = interaction,
-                indication = ripple(color = contentColor.copy(alpha = 0.30f)),
+                indication = ripple(bounded = true, color = contentColor.copy(alpha = 0.24f)),
                 enabled = enabled,
                 onClick = onClick,
             )
